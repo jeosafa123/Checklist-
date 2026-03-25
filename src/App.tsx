@@ -297,7 +297,7 @@ export default function App() {
         </div>
 
         {/* Ficha A4 */}
-        <div ref={fichaRef} className="bg-white w-full mx-auto p-3 sm:p-10 shadow-2xl print:shadow-none print:p-0 print:m-0">
+        <div ref={fichaRef} className="bg-white w-full mx-auto p-3 sm:p-10 shadow-2xl print:shadow-none print:p-0 print:m-0 notranslate" translate="no">
           
           {/* Header */}
           <div className="border-2 border-black mb-1">
@@ -310,7 +310,7 @@ export default function App() {
                 <span className="text-[12px]">Veículos Semi-Pesado</span>
               </div>
               <div className="p-2 flex items-center justify-center text-[12px]">
-                <strong>COD:</strong> FORM-01
+                <strong>CÓDIGO:</strong> FORM-01
               </div>
             </div>
             <div className="grid grid-cols-4 text-[12px]">
@@ -381,7 +381,7 @@ export default function App() {
                 <tr className="bg-gray-100">
                   <th className="border border-black p-1 text-left pl-1 w-[40%] uppercase font-bold text-[10px]">Item</th>
                   <th className="border border-black p-1 uppercase font-bold text-[10px]">C</th>
-                  <th className="border border-black p-1 uppercase font-bold text-[10px]">NC</th>
+                  <th className="border border-black p-1 uppercase font-bold text-[10px]">N.C.</th>
                   <th className="border border-black p-1 uppercase font-bold text-[10px]">Obs</th>
                 </tr>
               </thead>
@@ -433,7 +433,7 @@ export default function App() {
                 <tr className="bg-gray-100">
                   <th className="border border-black p-1 text-left pl-1 w-[40%] uppercase font-bold text-[10px]">Item</th>
                   <th className="border border-black p-1 uppercase font-bold text-[10px]">OK</th>
-                  <th className="border border-black p-1 uppercase font-bold text-[10px]">NC</th>
+                  <th className="border border-black p-1 uppercase font-bold text-[10px]">N.C.</th>
                   <th className="border border-black p-1 uppercase font-bold text-[10px]">Obs</th>
                 </tr>
               </thead>
