@@ -155,11 +155,21 @@ export default function App() {
 
       // Check if file sharing is supported
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: 'Checklist de Veículo',
-          text: summary
-        });
+        try {
+          // Try sharing ONLY the file first, as some apps (like WhatsApp on Android) 
+          // might prioritize text over files if both are provided.
+          await navigator.share({
+            files: [file],
+            title: 'Checklist de Veículo'
+          });
+        } catch (shareError) {
+          // If sharing only file fails, try sharing both
+          await navigator.share({
+            files: [file],
+            title: 'Checklist de Veículo',
+            text: summary
+          });
+        }
       } else {
         // Fallback to text share via system dialog
         await navigator.share({
@@ -170,8 +180,20 @@ export default function App() {
     } catch (error: any) {
       if (error.name !== 'AbortError') {
         console.error('Erro ao compartilhar:', error);
-        // Final fallback to WhatsApp link if sharing fails
-        compartilharWhatsApp();
+        // If sharing fails, try to download the file as a fallback
+        try {
+          const pdfBase64 = await gerarPDF(false);
+          if (pdfBase64) {
+            const link = document.createElement('a');
+            link.href = pdfBase64;
+            link.download = `checklist_${form.placa || 'veiculo'}_${form.data}.pdf`;
+            link.click();
+            showToast('Compartilhamento falhou. O arquivo foi baixado.');
+          }
+        } catch (downloadError) {
+          // Final fallback to WhatsApp link if everything fails
+          compartilharWhatsApp();
+        }
       }
     }
   };
