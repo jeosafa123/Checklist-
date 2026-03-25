@@ -134,14 +134,8 @@ export default function App() {
     
     const summary = getSummaryMessage();
 
-    // If Web Share API is not supported at all, fallback to WhatsApp link
-    if (!navigator.share) {
-      compartilharWhatsApp();
-      return;
-    }
-
     try {
-      showToast('Preparando arquivo...');
+      showToast('Gerando PDF para compartilhar...');
       const opt = {
         margin: 10,
         filename: `checklist_${form.placa || 'veiculo'}_${form.data}.pdf`,
@@ -150,51 +144,46 @@ export default function App() {
         jsPDF: { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const }
       };
 
+      // Gera o Blob do PDF
       const pdfBlob = await html2pdf().set(opt).from(fichaRef.current).output('blob');
       const file = new File([pdfBlob], opt.filename, { type: 'application/pdf' });
 
-      // Check if file sharing is supported
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      // Verifica se o navegador suporta a API de compartilhamento
+      if (navigator.share) {
         try {
-          // Try sharing ONLY the file first, as some apps (like WhatsApp on Android) 
-          // might prioritize text over files if both are provided.
-          await navigator.share({
-            files: [file],
-            title: 'Checklist de Veículo'
-          });
-        } catch (shareError) {
-          // If sharing only file fails, try sharing both
-          await navigator.share({
-            files: [file],
-            title: 'Checklist de Veículo',
-            text: summary
-          });
+          // Tenta compartilhar o arquivo PDF diretamente
+          // Nota: Alguns navegadores/WebViews (especialmente em APKs) podem ter restrições com arquivos
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: 'Checklist de Veículo',
+              text: summary
+            });
+          } else {
+            // Se não puder compartilhar arquivo, tenta compartilhar o texto
+            await navigator.share({
+              title: 'Checklist de Veículo',
+              text: summary
+            });
+            showToast('O sistema não permitiu enviar o arquivo. O texto foi compartilhado.');
+          }
+        } catch (shareError: any) {
+          if (shareError.name !== 'AbortError') {
+            console.error('Erro no navigator.share:', shareError);
+            // Fallback final para WhatsApp Web/App (apenas texto)
+            compartilharWhatsApp();
+          }
         }
       } else {
-        // Fallback to text share via system dialog
-        await navigator.share({
-          title: 'Checklist de Veículo',
-          text: summary
-        });
+        // Se navigator.share não existe (comum em WebViews de APKs simples)
+        // A melhor alternativa é baixar o PDF e depois abrir o WhatsApp com o texto
+        await gerarPDF(true); // Isso vai disparar o download
+        showToast('PDF baixado! Agora você pode anexá-lo no WhatsApp.');
+        setTimeout(() => compartilharWhatsApp(), 2000);
       }
     } catch (error: any) {
-      if (error.name !== 'AbortError') {
-        console.error('Erro ao compartilhar:', error);
-        // If sharing fails, try to download the file as a fallback
-        try {
-          const pdfBase64 = await gerarPDF(false);
-          if (pdfBase64) {
-            const link = document.createElement('a');
-            link.href = pdfBase64;
-            link.download = `checklist_${form.placa || 'veiculo'}_${form.data}.pdf`;
-            link.click();
-            showToast('Compartilhamento falhou. O arquivo foi baixado.');
-          }
-        } catch (downloadError) {
-          // Final fallback to WhatsApp link if everything fails
-          compartilharWhatsApp();
-        }
-      }
+      console.error('Erro geral no compartilhamento:', error);
+      showToast('Erro ao processar o arquivo. Tente usar o botão PDF.');
     }
   };
 
@@ -314,7 +303,7 @@ export default function App() {
           <div className="border-2 border-black mb-1">
             <div className="grid grid-cols-[1fr_1.5fr_1fr] border-b border-black">
               <div className="p-2 flex items-center justify-center text-center border-r border-black font-bold text-[14px] uppercase">
-                <img src="/logo.png" alt="Vertical Locações" className="max-h-12 w-auto object-contain" referrerPolicy="no-referrer" />
+                <img src="/logo.png" alt="Vertical Locações" className="max-h-20 w-auto object-contain" referrerPolicy="no-referrer" />
               </div>
               <div className="p-2 flex flex-col items-center justify-center text-center border-r border-black bg-[#e8e8e8]">
                 <h1 className="font-bold text-[14px] uppercase">Check-List de Veículos</h1>
