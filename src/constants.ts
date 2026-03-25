@@ -1,34 +1,34 @@
 export const CHECKLIST_ITEMS = [
-  'Freio de Serviço',
-  'Freio de Estacionamento',
-  'Freio Motor',
-  'Luz de Freio',
-  'Luz de Ré',
-  'Luz de Posição',
-  'Luz Indicadora de Direção',
-  'Buzina',
-  'Limpador de Para-brisa',
-  'Espelhos Retrovisores',
-  'Pneus',
-  'Estepe',
-  'Rodas',
-  'Suspensão',
-  'Direção',
-  'Motor',
-  'Cinto de Segurança',
-  'Extintor de Incêndio',
-  'Triângulo de Sinalização',
-  'Faróis',
-  'Documentos do Veículo',
-  'Habilitação do Motorista'
+  'CNH E CRLV (VALIDOS E EM MÃOS)',
+  'CINTO DE SEGURANÇA DE TRÊS PONTAS',
+  'CRONOTACÓGRAFO',
+  'PNEUS, RODAS, ESTEPE, CHAVE DE BOCA, MACACO E TRIANGULO',
+  'FREIOS (DE RODA E DE ESTACIONAMENTO)',
+  'SUSPENÇÃO',
+  'DIREÇÃO',
+  'CAIXA DE MARCHA E EMBREAGEM',
+  'PARA-BRISA, VIDRO TRASEIRO E VIDROS LATERAIS',
+  'LIMPADOR DE PARA-BRISA (DIANTEIRO)',
+  'INSTRUMENTOS DE PAINEL',
+  'ESPELHOS (RETROVISORES EXTERNOS E INTERNO)',
+  'FARÓIS, LANTERNAS E SETAS (LUZES E MICAS)',
+  'BUZINA & ALERTA',
+  'LUZ DE RÉ (E SINAL SONORO, SE APLICÁVEL)',
+  'EXTINTOR DE INCÊNDIO',
+  'ÓLEO DE FREIO (NÍVEL CORRETO? / VAZAMENTO?)',
+  'ÓLEO HIDRÁULICO (NÍVEL CORRETO? / VAZAMENTO?)',
+  'ÓLEO DO MOTOR (NÍVEL CORRETO? / VAZAMENTO?)',
+  'ÁGUA DO RADIADOR',
+  'FILTROS',
+  'PARTE ELÉTRICA',
+  'BANCOS',
+  'CABINE (PORTAS / MAÇANETAS / ENTRADA DE AR SUPERIOR)',
+  'MOTOR (RUÍDO ANORMAL?)'
 ];
 
 export const IMPLEMENTO_ITEMS = [
-  'Assoalho',
-  'Laterais',
-  'Portas',
-  'Munck',
-  'Lona'
+  'ASSOALHO / LATERAIS',
+  'MUNCK'
 ];
 
 export const PLACAS = [

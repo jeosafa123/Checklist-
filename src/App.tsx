@@ -314,7 +314,7 @@ export default function App() {
           <div className="border-2 border-black mb-1">
             <div className="grid grid-cols-[1fr_1.5fr_1fr] border-b border-black">
               <div className="p-2 flex items-center justify-center text-center border-r border-black font-bold text-[14px] uppercase">
-                Vertical Locações
+                <img src="/logo.png" alt="Vertical Locações" className="max-h-12 w-auto object-contain" referrerPolicy="no-referrer" />
               </div>
               <div className="p-2 flex flex-col items-center justify-center text-center border-r border-black bg-[#e8e8e8]">
                 <h1 className="font-bold text-[14px] uppercase">Check-List de Veículos</h1>
