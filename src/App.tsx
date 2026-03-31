@@ -2,8 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Mail, FileText, Printer, Save, Download, Wifi, WifiOff, MessageCircle, Share2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import emailjs from '@emailjs/browser';
-// @ts-ignore
-import html2pdf from 'html2pdf.js';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 import { cn } from './lib/utils';
 import { CHECKLIST_ITEMS, IMPLEMENTO_ITEMS, PLACAS, EMAILJS_CONFIG } from './constants';
 import { SignatureModal } from './components/SignatureModal';
@@ -43,6 +43,8 @@ const INITIAL_STATE: FormState = {
 export default function App() {
   const [form, setForm] = useState<FormState>(INITIAL_STATE);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [isPdfMode, setIsPdfMode] = useState(false);
+  const [logoBase64, setLogoBase64] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [modalType, setModalType] = useState<'motorista' | 'responsavel' | null>(null);
   const fichaRef = useRef<HTMLDivElement>(null);
@@ -56,6 +58,24 @@ export default function App() {
     if (EMAILJS_CONFIG.publicKey) {
       emailjs.init(EMAILJS_CONFIG.publicKey);
     }
+
+    // Pre-load logo as Base64 to avoid html2canvas CORS/loading issues
+    const loadLogo = async () => {
+      try {
+        const response = await fetch('/logo.png');
+        const blob = await response.blob();
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          setLogoBase64(reader.result as string);
+        };
+        reader.readAsDataURL(blob);
+      } catch (err) {
+        console.error('Erro ao carregar logo:', err);
+        // Fallback para um placeholder se falhar
+        setLogoBase64('https://picsum.photos/seed/vertical/200/100');
+      }
+    };
+    loadLogo();
 
     return () => {
       window.removeEventListener('online', handleOnline);
@@ -129,6 +149,66 @@ export default function App() {
     window.open(`https://wa.me/?text=${encodedMessage}`, '_blank');
   };
 
+  const generatePdfInstance = async () => {
+    if (!fichaRef.current) return null;
+    
+    // Ativa o modo PDF para aplicar estilos de otimização
+    setIsPdfMode(true);
+    
+    // Pequeno delay para garantir que o React renderizou com a nova classe
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    try {
+      const element = fichaRef.current;
+      
+      // Captura o elemento como uma imagem (screenshot)
+      const canvas = await html2canvas(element, {
+        scale: 2, // Boa qualidade sem ser pesado demais
+        useCORS: true,
+        logging: false,
+        backgroundColor: '#ffffff',
+        windowWidth: 794 // Largura fixa para manter proporção A4
+      });
+
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      
+      // Cria o PDF no formato A4
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      const imgProps = pdf.getImageProperties(imgData);
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+      
+      // Se a imagem for maior que uma página A4, vamos dividir em duas
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      let heightLeft = pdfHeight;
+      let position = 0;
+
+      // Adiciona a primeira página
+      pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfHeight);
+      heightLeft -= pageHeight;
+
+      // Se sobrar conteúdo, adiciona uma segunda página
+      while (heightLeft > 0) {
+        position = heightLeft - pdfHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfHeight);
+        heightLeft -= pageHeight;
+      }
+
+      return pdf;
+    } catch (error) {
+      console.error('Erro ao gerar instância do PDF:', error);
+      return null;
+    } finally {
+      setIsPdfMode(false);
+    }
+  };
+
   const compartilharArquivo = async () => {
     if (!fichaRef.current) return;
     
@@ -136,23 +216,17 @@ export default function App() {
 
     try {
       showToast('Gerando PDF para compartilhar...');
-      const opt = {
-        margin: 10,
-        filename: `checklist_${form.placa || 'veiculo'}_${form.data}.pdf`,
-        image: { type: 'jpeg' as const, quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const }
-      };
+      
+      const pdf = await generatePdfInstance();
+      if (!pdf) throw new Error('Falha ao gerar PDF');
 
-      // Gera o Blob do PDF
-      const pdfBlob = await html2pdf().set(opt).from(fichaRef.current).output('blob');
-      const file = new File([pdfBlob], opt.filename, { type: 'application/pdf' });
+      const filename = `checklist_${form.placa || 'veiculo'}_${form.data}.pdf`;
+      const pdfBlob = pdf.output('blob');
+      const file = new File([pdfBlob], filename, { type: 'application/pdf' });
 
       // Verifica se o navegador suporta a API de compartilhamento
       if (navigator.share) {
         try {
-          // Tenta compartilhar o arquivo PDF diretamente
-          // Nota: Alguns navegadores/WebViews (especialmente em APKs) podem ter restrições com arquivos
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             await navigator.share({
               files: [file],
@@ -203,22 +277,22 @@ export default function App() {
   };
 
   const gerarPDF = async (shouldSave = true) => {
-    if (!fichaRef.current) return null;
-    showToast('Gerando PDF...');
-    const opt = {
-      margin: 10,
-      filename: `checklist_${form.placa || 'veiculo'}_${form.data}.pdf`,
-      image: { type: 'jpeg' as const, quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true },
-      jsPDF: { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const }
-    };
+    showToast('Gerando PDF (Captura de Tela)...');
     
-    const worker = html2pdf().set(opt).from(fichaRef.current);
-    if (shouldSave) {
-      await worker.save();
+    try {
+      const pdf = await generatePdfInstance();
+      if (!pdf) throw new Error('Falha ao gerar PDF');
+
+      if (shouldSave) {
+        pdf.save(`checklist_${form.placa || 'veiculo'}_${form.data}.pdf`);
+        return null;
+      } else {
+        return pdf.output('datauristring');
+      }
+    } catch (error) {
+      console.error('Erro ao gerar PDF:', error);
+      showToast('Erro ao gerar PDF. Tente novamente.');
       return null;
-    } else {
-      return await worker.outputPdf('datauristring');
     }
   };
 
@@ -297,73 +371,129 @@ export default function App() {
         </div>
 
         {/* Ficha A4 */}
-        <div ref={fichaRef} className="bg-white w-full mx-auto p-3 sm:p-10 shadow-2xl print:shadow-none print:p-0 print:m-0 notranslate" translate="no">
+        <div 
+          ref={fichaRef} 
+          className={cn(
+            "bg-white w-full mx-auto p-3 sm:p-8 shadow-2xl print:shadow-none print:p-0 print:m-0 notranslate font-bold a4-preview",
+            isPdfMode && "pdf-container pdf-compact"
+          )} 
+          translate="no"
+        >
           
           {/* Header */}
-          <div className="border-2 border-black mb-1">
-            <div className="grid grid-cols-[1fr_1.5fr_1fr] border-b border-black">
-              <div className="p-2 flex items-center justify-center text-center border-r border-black font-bold text-[14px] uppercase">
-                <img src="/logo.png" alt="Vertical Locações" className="max-h-20 w-auto object-contain" referrerPolicy="no-referrer" />
+          <div className={cn("border-2 border-black mb-1", isPdfMode && "mb-0.5 pdf-header")}>
+            <div className="grid grid-cols-[1fr_3fr]">
+              {/* Logo Column */}
+              <div className={cn("flex items-center justify-center p-2 border-r border-black", isPdfMode && "p-1")}>
+                {logoBase64 ? (
+                  <img src={logoBase64} alt="Vertical Locações" className={cn("max-h-24 w-auto object-contain", isPdfMode && "max-h-16")} referrerPolicy="no-referrer" />
+                ) : (
+                  <div className="w-32 h-16 bg-gray-100 flex items-center justify-center text-[10px] text-gray-400">Carregando Logo...</div>
+                )}
               </div>
-              <div className="p-2 flex flex-col items-center justify-center text-center border-r border-black bg-[#e8e8e8]">
-                <h1 className="font-bold text-[14px] uppercase">Check-List de Veículos</h1>
-                <span className="text-[12px]">Veículos Semi-Pesado</span>
-              </div>
-              <div className="p-2 flex items-center justify-center text-[12px]">
-                <strong>CÓDIGO:</strong> FORM-01
-              </div>
-            </div>
-            <div className="grid grid-cols-4 text-[12px]">
-              <div className="p-1 border-r border-black">
-                <span className="text-[10px] uppercase text-gray-500 block">Elaboração</span>
-                <input type="text" className="w-full border-b border-gray-300 focus:border-black outline-none bg-transparent" defaultValue="12/03/96" />
-              </div>
-              <div className="p-1 border-r border-black">
-                <span className="text-[10px] uppercase text-gray-500 block">Revisão</span>
-                <input type="text" className="w-full border-b border-gray-300 focus:border-black outline-none bg-transparent" defaultValue="--" />
-              </div>
-              <div className="p-1 border-r border-black">
-                <span className="text-[10px] uppercase text-gray-500 block">Aprovação</span>
-                <input type="text" className="w-full border-b border-gray-300 focus:border-black outline-none bg-transparent" defaultValue="--" />
-              </div>
-              <div className="p-1 flex items-center justify-center">
-                Página 1/1
+
+              {/* Info Column */}
+              <div className="flex flex-col">
+                {/* Title Row */}
+                <div className={cn("flex flex-col items-center justify-center text-center p-2 border-b border-black bg-[#e8e8e8]", isPdfMode && "p-1")}>
+                  <h1 className={cn("font-bold text-[16px] uppercase", isPdfMode && "text-[14px]")}>Check-List de Veículos</h1>
+                  <span className={cn("text-[13px]", isPdfMode && "text-[12px]")}>Veículos Semi-Pesado</span>
+                </div>
+                
+                {/* Meta Row */}
+                <div className="grid grid-cols-3 h-full">
+                  <div className={cn("p-1 border-r border-black flex items-center justify-center text-[11px] font-bold", isPdfMode && "p-0.5 text-[10px]")}>
+                    COD: FORM-01
+                  </div>
+                  <div className={cn("p-1 border-r border-black flex items-center justify-center text-[11px] font-bold", isPdfMode && "p-0.5 text-[10px]")}>
+                    Elaboração: 18/12/24
+                  </div>
+                  <div className={cn("p-1 flex items-center justify-center text-[11px] font-bold", isPdfMode && "p-0.5 text-[10px]")}>
+                    Revisão: 00
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
           {/* Dados do Veículo */}
-          <div className="border-2 border-black border-t-0 mb-1">
-            <div className="bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase border-b border-black">Dados do Veículo</div>
-            <div className="grid grid-cols-[1.5fr_1fr_1fr_1fr_1.5fr]">
-              <div className="p-1 border-r border-black border-b border-black">
-                <span className="text-[10px] uppercase text-gray-500 block mb-0.5">Motorista</span>
-                <input type="text" id="motorista" value={form.motorista} onChange={handleInputChange} className="w-full border-b border-gray-300 focus:border-black outline-none bg-transparent text-[12px]" />
+          <div className={cn("border-2 border-black border-t-0 mb-1", isPdfMode && "mb-0.5")}>
+            {/* Row 1: Motorista and Data */}
+            <div className="grid grid-cols-[2fr_1fr] border-b border-black">
+              <div className={cn("p-1 border-r border-black flex items-center gap-2", isPdfMode && "p-0.5")}>
+                <span className={cn("font-bold text-[11px] uppercase whitespace-nowrap", isPdfMode && "text-[10px]")}>MOTORISTA:</span>
+                {isPdfMode ? (
+                  <span className="text-[12px] font-bold">{form.motorista}</span>
+                ) : (
+                  <input 
+                    type="text" 
+                    id="motorista" 
+                    value={form.motorista} 
+                    onChange={handleInputChange} 
+                    className="w-full outline-none bg-transparent text-[12px] font-bold border-b border-transparent focus:border-gray-300" 
+                  />
+                )}
               </div>
-              <div className="p-1 border-r border-black border-b border-black">
-                <span className="text-[10px] uppercase text-gray-500 block mb-0.5">Data</span>
-                <input type="date" id="data" value={form.data} onChange={handleInputChange} className="w-full border-b border-gray-300 focus:border-black outline-none bg-transparent text-[12px]" />
+              <div className={cn("p-1 flex items-center gap-2", isPdfMode && "p-0.5")}>
+                <span className={cn("font-bold text-[11px] uppercase whitespace-nowrap", isPdfMode && "text-[10px]")}>DATA:</span>
+                {isPdfMode ? (
+                  <span className="text-[12px] font-bold">{form.data ? new Date(form.data).toLocaleDateString('pt-BR') : ''}</span>
+                ) : (
+                  <input 
+                    type="date" 
+                    id="data" 
+                    value={form.data} 
+                    onChange={handleInputChange} 
+                    className="w-full outline-none bg-transparent text-[12px] font-bold" 
+                  />
+                )}
               </div>
-              <div className="p-1 border-r border-black border-b border-black">
-                <span className="text-[10px] uppercase text-gray-500 block mb-0.5">KM</span>
-                <input type="number" id="km" value={form.km} onChange={handleInputChange} className="w-full border-b border-gray-300 focus:border-black outline-none bg-transparent text-[12px]" />
+
+            </div>
+
+            {/* Row 2: KM, Placa, Combustível */}
+            <div className="grid grid-cols-[1fr_1fr_1fr]">
+              <div className={cn("p-1 border-r border-black flex items-center gap-2", isPdfMode && "p-0.5")}>
+                <span className={cn("font-bold text-[11px] uppercase whitespace-nowrap", isPdfMode && "text-[10px]")}>KM:</span>
+                {isPdfMode ? (
+                  <span className="text-[12px] font-bold">{form.km}</span>
+                ) : (
+                  <input 
+                    type="number" 
+                    id="km" 
+                    value={form.km} 
+                    onChange={handleInputChange} 
+                    className="w-full outline-none bg-transparent text-[12px] font-bold" 
+                  />
+                )}
               </div>
-              <div className="p-1 border-r border-black border-b border-black">
-                <span className="text-[10px] uppercase text-gray-500 block mb-0.5">Placa</span>
-                <select id="placa" value={form.placa} onChange={handleInputChange} className="w-full border-b border-gray-300 focus:border-black outline-none bg-transparent text-[12px] appearance-none cursor-pointer">
-                  <option value="">Selecione...</option>
-                  {PLACAS.map(p => <option key={p} value={p}>{p}</option>)}
-                </select>
+              <div className={cn("p-1 border-r border-black flex items-center gap-2", isPdfMode && "p-0.5")}>
+                <span className={cn("font-bold text-[11px] uppercase whitespace-nowrap", isPdfMode && "text-[10px]")}>PLACA:</span>
+                {isPdfMode ? (
+                  <span className="text-[12px] font-bold">{form.placa}</span>
+                ) : (
+                  <select 
+                    id="placa" 
+                    value={form.placa} 
+                    onChange={handleInputChange} 
+                    className="w-full outline-none bg-transparent text-[12px] appearance-none cursor-pointer font-bold"
+                  >
+                    <option value="">Selecione...</option>
+                    {PLACAS.map(p => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                )}
               </div>
-              <div className="p-1 border-b border-black">
-                <span className="text-[10px] uppercase text-gray-500 block mb-0.5">Combustível</span>
-                <div className="flex gap-0.5">
+
+              <div className={cn("p-1 flex flex-col justify-center", isPdfMode && "p-0.5")}>
+                <span className={cn("font-bold text-[9px] uppercase text-center mb-0.5", isPdfMode && "text-[8px]")}>Combustível:</span>
+                <div className="flex justify-center gap-0.5">
                   {[1, 2, 3, 4, 5, 6, 7, 8].map(level => (
                     <div
                       key={level}
                       onClick={() => handleCombustivel(level)}
                       className={cn(
                         "w-3 h-4 border border-black cursor-pointer transition-colors",
+                        isPdfMode && "w-2.5 h-3",
                         form.combustivel >= level ? "bg-[#2e7d32]" : "bg-white"
                       )}
                     />
@@ -373,22 +503,23 @@ export default function App() {
             </div>
           </div>
 
+
           {/* Checklist */}
-          <div className="border-2 border-black border-t-0 mb-1">
-            <div className="bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase">Itens de Verificação</div>
+          <div className={cn("border-2 border-black border-t-0 mb-1", isPdfMode && "mb-0.5")}>
+            <div className={cn("bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase", isPdfMode && "p-0.5 text-[12px]")}>Itens de Verificação</div>
             <table className="w-full border-collapse text-[12px]">
               <thead>
-                <tr className="bg-gray-100">
-                  <th className="border border-black p-1 text-left pl-1 w-[40%] uppercase font-bold text-[10px]">Item</th>
-                  <th className="border border-black p-1 uppercase font-bold text-[10px]">C</th>
-                  <th className="border border-black p-1 uppercase font-bold text-[10px]">N.C.</th>
-                  <th className="border border-black p-1 uppercase font-bold text-[10px]">Obs</th>
+                <tr className={cn("bg-gray-100", isPdfMode && "bg-gray-50")}>
+                  <th className={cn("border border-black p-1 text-left pl-1 w-[40%] uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>ITEM</th>
+                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>C</th>
+                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>N.C.</th>
+                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>OBS</th>
                 </tr>
               </thead>
               <tbody>
                 {CHECKLIST_ITEMS.map((item, idx) => (
-                  <tr key={item} className={cn(idx % 2 === 1 ? "bg-[#fafafa]" : "bg-white", form.checklist[item] === 'nc' && "bg-[#fff3cd]")}>
-                    <td className="border border-black p-1 pl-1">{item}</td>
+                  <tr key={item} className={cn("min-h-[24px]", idx % 2 === 1 ? "bg-[#fafafa]" : "bg-white", form.checklist[item] === 'nc' && "bg-[#fff3cd]")}>
+                    <td className="border border-black p-1 pl-1 font-bold">{item}</td>
                     <td className="border border-black p-1 text-center">
                       <div className="flex justify-center">
                         <div
@@ -412,13 +543,18 @@ export default function App() {
                       </div>
                     </td>
                     <td className="border border-black p-1">
-                      <input
-                        type="text"
-                        value={form.checklistObs[item] || ''}
-                        onChange={(e) => handleObsChange(item, e.target.value)}
-                        className="w-full border-none bg-transparent outline-none text-[11px]"
-                      />
+                      {isPdfMode ? (
+                        <span className="text-[11px] font-bold">{form.checklistObs[item] || ''}</span>
+                      ) : (
+                        <input
+                          type="text"
+                          value={form.checklistObs[item] || ''}
+                          onChange={(e) => handleObsChange(item, e.target.value)}
+                          className="w-full border-none bg-transparent outline-none text-[11px] font-bold"
+                        />
+                      )}
                     </td>
+
                   </tr>
                 ))}
               </tbody>
@@ -426,21 +562,21 @@ export default function App() {
           </div>
 
           {/* Implemento */}
-          <div className="border-2 border-black border-t-0 mb-1">
-            <div className="bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase">Implemento / Carroceria</div>
+          <div className={cn("border-2 border-black border-t-0 mb-1 page-break", isPdfMode && "mb-0.5")}>
+            <div className={cn("bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase", isPdfMode && "p-0.5 text-[12px]")}>Implemento / Carroceria</div>
             <table className="w-full border-collapse text-[12px]">
               <thead>
-                <tr className="bg-gray-100">
-                  <th className="border border-black p-1 text-left pl-1 w-[40%] uppercase font-bold text-[10px]">Item</th>
-                  <th className="border border-black p-1 uppercase font-bold text-[10px]">OK</th>
-                  <th className="border border-black p-1 uppercase font-bold text-[10px]">N.C.</th>
-                  <th className="border border-black p-1 uppercase font-bold text-[10px]">Obs</th>
+                <tr className={cn("bg-gray-100", isPdfMode && "bg-gray-50")}>
+                  <th className={cn("border border-black p-1 text-left pl-1 w-[40%] uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>ITEM</th>
+                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>OK</th>
+                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>N.C.</th>
+                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>OBS</th>
                 </tr>
               </thead>
               <tbody>
                 {IMPLEMENTO_ITEMS.map((item, idx) => (
-                  <tr key={item} className={cn(idx % 2 === 1 ? "bg-[#fafafa]" : "bg-white", form.implemento[item] === 'nc' && "bg-[#fff3cd]")}>
-                    <td className="border border-black p-1 pl-1">{item}</td>
+                  <tr key={item} className={cn("min-h-[24px]", idx % 2 === 1 ? "bg-[#fafafa]" : "bg-white", form.implemento[item] === 'nc' && "bg-[#fff3cd]")}>
+                    <td className="border border-black p-1 pl-1 font-bold">{item}</td>
                     <td className="border border-black p-1 text-center">
                       <div className="flex justify-center">
                         <div
@@ -464,13 +600,18 @@ export default function App() {
                       </div>
                     </td>
                     <td className="border border-black p-1">
-                      <input
-                        type="text"
-                        value={form.implementoObs[item] || ''}
-                        onChange={(e) => handleObsChange(item, e.target.value, true)}
-                        className="w-full border-none bg-transparent outline-none text-[11px]"
-                      />
+                      {isPdfMode ? (
+                        <span className="text-[11px] font-bold">{form.implementoObs[item] || ''}</span>
+                      ) : (
+                        <input
+                          type="text"
+                          value={form.implementoObs[item] || ''}
+                          onChange={(e) => handleObsChange(item, e.target.value, true)}
+                          className="w-full border-none bg-transparent outline-none text-[11px] font-bold"
+                        />
+                      )}
                     </td>
+
                   </tr>
                 ))}
               </tbody>
@@ -478,45 +619,51 @@ export default function App() {
           </div>
 
           {/* Observações Gerais */}
-          <div className="border-2 border-black border-t-0 mb-1">
-            <div className="bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase border-b border-black">Observações Gerais</div>
+          <div className={cn("border-2 border-black border-t-0 mb-1", isPdfMode && "mb-0.5")}>
+            <div className={cn("bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase border-b border-black", isPdfMode && "p-0.5 text-[12px]")}>Observações Gerais</div>
             <div className="p-1">
-              <textarea
-                id="observacoes"
-                value={form.observacoes}
-                onChange={handleInputChange}
-                className="w-full min-h-[60px] border border-gray-300 p-1 outline-none text-[12px] resize-none"
-              />
+              {isPdfMode ? (
+                <div className="min-h-[40px] text-[10px] font-bold whitespace-pre-wrap">
+                  {form.observacoes}
+                </div>
+              ) : (
+                <textarea
+                  id="observacoes"
+                  value={form.observacoes}
+                  onChange={handleInputChange}
+                  className={cn("w-full min-h-[60px] border border-gray-300 p-1 outline-none text-[12px] resize-none font-bold", isPdfMode && "min-h-[40px] text-[10px]")}
+                />
+              )}
             </div>
           </div>
 
           {/* Assinaturas */}
-          <div className="border-2 border-black border-t-0 grid grid-cols-2">
+          <div className="border-2 border-black border-t-0 grid grid-cols-2 signature-section">
             <div
               onClick={() => setModalType('motorista')}
-              className="p-3 text-center cursor-pointer relative min-h-[80px] border-r border-black"
+              className={cn("p-3 text-center cursor-pointer relative min-h-[80px] border-r border-black", isPdfMode && "p-1 min-h-[50px]")}
             >
-              <div className="text-[12px] uppercase text-gray-500 mb-6">Motorista</div>
+              <div className={cn("text-[12px] uppercase text-black mb-6 font-bold", isPdfMode && "mb-2 text-[10px]")}>MOTORISTA</div>
               {!form.assinaturaMotorista && (
-                <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase">Toque para assinar</span>
+                <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase font-bold">Toque para assinar</span>
               )}
               {form.assinaturaMotorista && (
-                <img src={form.assinaturaMotorista} className="absolute top-8 left-1/2 -translate-x-1/2 max-h-[40px] max-w-[150px]" alt="Assinatura Motorista" />
+                <img src={form.assinaturaMotorista} className={cn("absolute top-8 left-1/2 -translate-x-1/2 max-h-[40px] max-w-[150px]", isPdfMode && "top-4 max-h-[30px]")} alt="Assinatura Motorista" />
               )}
-              <div className="border-t border-black pt-1 text-[12px] uppercase">Assinatura</div>
+              <div className={cn("border-t border-black pt-1 text-[12px] uppercase font-bold", isPdfMode && "text-[10px]")}>ASSINATURA</div>
             </div>
             <div
               onClick={() => setModalType('responsavel')}
-              className="p-3 text-center cursor-pointer relative min-h-[80px]"
+              className={cn("p-3 text-center cursor-pointer relative min-h-[80px]", isPdfMode && "p-1 min-h-[50px]")}
             >
-              <div className="text-[12px] uppercase text-gray-500 mb-6">Responsável</div>
+              <div className={cn("text-[12px] uppercase text-black mb-6 font-bold", isPdfMode && "mb-2 text-[10px]")}>RESPONSÁVEL</div>
               {!form.assinaturaResponsavel && (
-                <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase">Toque para assinar</span>
+                <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase font-bold">Toque para assinar</span>
               )}
               {form.assinaturaResponsavel && (
-                <img src={form.assinaturaResponsavel} className="absolute top-8 left-1/2 -translate-x-1/2 max-h-[40px] max-w-[150px]" alt="Assinatura Responsável" />
+                <img src={form.assinaturaResponsavel} className={cn("absolute top-8 left-1/2 -translate-x-1/2 max-h-[40px] max-w-[150px]", isPdfMode && "top-4 max-h-[30px]")} alt="Assinatura Responsável" />
               )}
-              <div className="border-t border-black pt-1 text-[12px] uppercase">Assinatura</div>
+              <div className={cn("border-t border-black pt-1 text-[12px] uppercase font-bold", isPdfMode && "text-[10px]")}>ASSINATURA</div>
             </div>
           </div>
         </div>
