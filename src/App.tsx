@@ -227,12 +227,24 @@ export default function App() {
       // Verifica se o navegador suporta a API de compartilhamento
       if (navigator.share) {
         try {
+          // Tenta compartilhar o arquivo e o texto juntos (alguns navegadores permitem)
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              files: [file],
-              title: 'Checklist de Veículo',
-              text: summary
-            });
+            try {
+              await navigator.share({
+                files: [file],
+                title: 'Checklist de Veículo',
+              });
+              showToast('Arquivo enviado com sucesso!');
+            } catch (shareErr: any) {
+              // Se falhar ao enviar só o arquivo, tenta com texto (fallback)
+              if (shareErr.name !== 'AbortError') {
+                await navigator.share({
+                  title: 'Checklist de Veículo',
+                  text: summary
+                });
+                showToast('O sistema enviou apenas o texto. Anexe o PDF manualmente.');
+              }
+            }
           } else {
             // Se não puder compartilhar arquivo, tenta compartilhar o texto
             await navigator.share({
