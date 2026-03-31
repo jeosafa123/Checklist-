@@ -167,7 +167,7 @@ export default function App() {
         useCORS: true,
         logging: false,
         backgroundColor: '#ffffff',
-        windowWidth: 794 // Largura fixa para manter proporção A4
+        windowWidth: 790 // Match the width in index.css (790px)
       });
 
       const imgData = canvas.toDataURL('image/jpeg', 0.95);
@@ -386,8 +386,9 @@ export default function App() {
         <div 
           ref={fichaRef} 
           className={cn(
-            "bg-white w-full mx-auto p-3 sm:p-8 shadow-2xl print:shadow-none print:p-0 print:m-0 notranslate font-bold a4-preview",
-            isPdfMode && "pdf-container pdf-compact"
+            "bg-white w-full p-3 sm:p-8 shadow-2xl print:shadow-none print:p-0 print:m-0 notranslate font-bold a4-preview",
+            !isPdfMode && "mx-auto",
+            isPdfMode && "pdf-container pdf-compact shadow-none"
           )} 
           translate="no"
         >
@@ -505,7 +506,7 @@ export default function App() {
                       onClick={() => handleCombustivel(level)}
                       className={cn(
                         "w-3 h-4 border border-black cursor-pointer transition-colors",
-                        isPdfMode && "w-2.5 h-3",
+                        isPdfMode && "w-3 h-4",
                         form.combustivel >= level ? "bg-[#2e7d32]" : "bg-white"
                       )}
                     />
@@ -522,10 +523,10 @@ export default function App() {
             <table className="w-full border-collapse text-[12px]">
               <thead>
                 <tr className={cn("bg-gray-100", isPdfMode && "bg-gray-50")}>
-                  <th className={cn("border border-black p-1 text-left pl-1 w-[40%] uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>ITEM</th>
-                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>C</th>
-                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>N.C.</th>
-                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>OBS</th>
+                  <th className={cn("border border-black p-1 text-left pl-1 w-[35%] uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>ITEM</th>
+                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px] w-[8%]", isPdfMode && "p-0.5")}>C</th>
+                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px] w-[8%]", isPdfMode && "p-0.5")}>N.C.</th>
+                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px] w-[49%]", isPdfMode && "p-0.5")}>OBS</th>
                 </tr>
               </thead>
               <tbody>
@@ -579,10 +580,10 @@ export default function App() {
             <table className="w-full border-collapse text-[12px]">
               <thead>
                 <tr className={cn("bg-gray-100", isPdfMode && "bg-gray-50")}>
-                  <th className={cn("border border-black p-1 text-left pl-1 w-[40%] uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>ITEM</th>
-                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>OK</th>
-                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>N.C.</th>
-                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>OBS</th>
+                  <th className={cn("border border-black p-1 text-left pl-1 w-[35%] uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>ITEM</th>
+                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px] w-[8%]", isPdfMode && "p-0.5")}>OK</th>
+                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px] w-[8%]", isPdfMode && "p-0.5")}>N.C.</th>
+                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px] w-[49%]", isPdfMode && "p-0.5")}>OBS</th>
                 </tr>
               </thead>
               <tbody>

@@ -197,21 +197,21 @@
 
 /* PDF Optimization Styles */
 .pdf-container {
-  width: 794px !important; /* Fixed pixel width for 210mm at 96DPI */
-  min-width: 794px !important;
-  margin: 0 auto !important;
-  padding: 10px !important; /* Reduced padding for more content space */
+  width: 790px !important; /* Slightly less than A4 width (794px) for safety */
+  min-width: 790px !important;
+  margin: 0 !important;
+  padding: 10mm !important; /* Add standard 10mm margins */
   background: white !important;
   box-sizing: border-box !important;
   display: block !important;
 }
 
 .pdf-container .pdf-header {
-  min-height: 80px !important;
+  min-height: 70px !important;
 }
 
 .pdf-container .pdf-header input {
-  border-bottom: 1px solid #ccc !important;
+  border-bottom: 1px solid #000 !important;
   border-top: none !important;
   border-left: none !important;
   border-right: none !important;
@@ -242,11 +242,11 @@
 .pdf-container textarea {
   border: 1px solid #000000 !important;
   border-radius: 0 !important;
-  padding: 1px 3px 3px 3px !important; /* Even more compact */
-  min-height: 1.6em !important;
+  padding: 2px 4px !important; 
+  min-height: 1.8em !important;
   font-weight: bold !important;
   line-height: 1.2 !important;
-  font-size: 10.5px !important;
+  font-size: 11px !important; /* Slightly larger font */
   background-color: #ffffff !important;
   -webkit-print-color-adjust: exact !important;
   width: 100% !important;
@@ -255,16 +255,16 @@
 
 .pdf-container.pdf-compact td, 
 .pdf-container.pdf-compact th {
-  padding: 1px 2px !important;
-  font-size: 10px !important;
+  padding: 2px 4px !important;
+  font-size: 11px !important;
 }
 
 .pdf-container.pdf-compact input, 
 .pdf-container.pdf-compact select, 
 .pdf-container.pdf-compact textarea {
-  padding: 1px 2px !important;
-  font-size: 10px !important;
-  min-height: 1.5em !important;
+  padding: 2px 4px !important;
+  font-size: 11px !important;
+  min-height: 1.7em !important;
 }
 
 .pdf-container.pdf-compact .signature-section {
