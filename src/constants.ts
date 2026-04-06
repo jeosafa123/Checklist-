@@ -32,15 +32,19 @@ export const IMPLEMENTO_ITEMS = [
 ];
 
 export const PLACAS = [
-  'OTW-7197',
+  'OTW-7I97',
   'RXF-0D13',
   'SZG-7C98',
-  'RWT-1841',
-  'QWE-4432',
-  'OTW-4194',
-  'SZG-4A02',
-  'OTW-6G58',
-  'OTW-6G60'
+  'RWR-4A66',
+  'RXD-8C50',
+  'QVZ-0F09',
+  'SZV-1F96',
+  'QVS-2D11',
+  'SZV-1E76',
+  'SZV-1F56',
+  'RWT-1B41',
+  'RXB-0I84',
+  'SZC-2C36'
 ];
 
 export const EMAILJS_CONFIG = {
