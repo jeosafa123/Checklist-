@@ -179,19 +179,48 @@
   
   input, select, textarea {
     @apply font-bold; /* Make all inputs bold */
-    padding-top: 2px !important;
-    padding-bottom: 8px !important; /* Significantly increased to push text up */
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
     min-height: 2.2em !important;
-    line-height: 1 !important;
+    line-height: 1.35 !important;
+  }
+
+  /* Master desktop/screen centering for all checklist sheet cells */
+  .a4-preview td,
+  .a4-preview th {
+    vertical-align: middle !important;
+    padding-top: 5px !important;
+    padding-bottom: 5px !important;
+    line-height: 1.35 !important;
   }
 }
 
 @media print {
+  @page {
+    margin: 8mm 6mm !important;
+    size: a4 portrait !important;
+  }
   body {
     background: white !important;
   }
-  .no-print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+  .no-print, .print-hidden {
     display: none !important;
+  }
+  .pdf-container, .a4-preview {
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
   }
 }
 
@@ -200,14 +229,14 @@
   width: 790px !important; /* Slightly less than A4 width (794px) for safety */
   min-width: 790px !important;
   margin: 0 !important;
-  padding: 10mm !important; /* Add standard 10mm margins */
+  padding: 8mm 6mm !important; /* Standard narrow margins */
   background: white !important;
   box-sizing: border-box !important;
   display: block !important;
 }
 
 .pdf-container .pdf-header {
-  min-height: 70px !important;
+  min-height: 50px !important;
 }
 
 .pdf-container .pdf-header input {
@@ -242,11 +271,11 @@
 .pdf-container textarea {
   border: 1px solid #000000 !important;
   border-radius: 0 !important;
-  padding: 2px 4px !important; 
-  min-height: 1.8em !important;
+  padding: 3px 4px !important; 
+  min-height: 24px !important;
   font-weight: bold !important;
-  line-height: 1.2 !important;
-  font-size: 11px !important; /* Slightly larger font */
+  line-height: 1.35 !important;
+  font-size: 10px !important; /* Slightly larger font */
   background-color: #ffffff !important;
   -webkit-print-color-adjust: exact !important;
   width: 100% !important;
@@ -255,16 +284,19 @@
 
 .pdf-container.pdf-compact td, 
 .pdf-container.pdf-compact th {
-  padding: 2px 4px !important;
-  font-size: 11px !important;
+  padding: 4px 6px !important;
+  font-size: 9.5px !important;
+  line-height: 1.35 !important;
+  vertical-align: middle !important;
 }
 
 .pdf-container.pdf-compact input, 
 .pdf-container.pdf-compact select, 
 .pdf-container.pdf-compact textarea {
   padding: 2px 4px !important;
-  font-size: 11px !important;
-  min-height: 1.7em !important;
+  font-size: 9.5px !important;
+  min-height: 20px !important;
+  line-height: 1.30 !important;
 }
 
 .pdf-container.pdf-compact .signature-section {

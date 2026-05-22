@@ -83,6 +83,27 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const handleBeforePrint = () => setIsPdfMode(true);
+    const handleAfterPrint = () => setIsPdfMode(false);
+    
+    window.addEventListener('beforeprint', handleBeforePrint);
+    window.addEventListener('afterprint', handleAfterPrint);
+    
+    return () => {
+      window.removeEventListener('beforeprint', handleBeforePrint);
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+  }, []);
+
+  const imprimirDocumento = async () => {
+    setIsPdfMode(true);
+    // Pequeno delay para garantir que o React renderizou o modo compacto do PDF
+    await new Promise(resolve => setTimeout(resolve, 300));
+    window.print();
+    setIsPdfMode(false);
+  };
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
@@ -344,7 +365,7 @@ export default function App() {
         
         {/* Connection Status */}
         <div className={cn(
-          "text-center p-2 mb-3 rounded font-bold uppercase tracking-wider border",
+          "text-center p-2 mb-3 rounded font-bold uppercase tracking-wider border print:hidden",
           isOnline ? "bg-[#e8f5e9] text-[#2e7d32] border-[#2e7d32]" : "bg-[#ffebee] text-[#c62828] border-[#c62828]"
         )}>
           {isOnline ? (
@@ -355,7 +376,7 @@ export default function App() {
         </div>
 
         {/* Share Section */}
-        <div className="bg-white p-4 rounded border-2 border-black mb-4 flex justify-center">
+        <div className="bg-white p-4 rounded border-2 border-black mb-4 flex justify-center print:hidden">
           <button
             onClick={compartilharArquivo}
             title="Compartilhar checklist (WhatsApp, PDF, etc)"
@@ -367,11 +388,11 @@ export default function App() {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap gap-2 mb-4">
+        <div className="flex flex-wrap gap-2 mb-4 print:hidden">
           <button onClick={() => gerarPDF(true)} className="flex-1 sm:flex-none bg-[#d4a017] text-black px-4 py-3 rounded font-bold flex items-center justify-center gap-2 hover:bg-[#b88a14] transition-colors">
             <Download size={14} /> PDF
           </button>
-          <button onClick={() => window.print()} className="flex-1 sm:flex-none bg-white text-black border-2 border-black px-4 py-3 rounded font-bold flex items-center justify-center gap-2 hover:bg-gray-100 transition-colors">
+          <button onClick={imprimirDocumento} className="flex-1 sm:flex-none bg-white text-black border-2 border-black px-4 py-3 rounded font-bold flex items-center justify-center gap-2 hover:bg-gray-100 transition-colors">
             <Printer size={14} /> Imprimir
           </button>
           <button onClick={salvarDados} className="flex-1 sm:flex-none bg-[#2e7d32] text-white px-4 py-3 rounded font-bold flex items-center justify-center gap-2 hover:bg-[#1b5e20] transition-colors">
@@ -436,29 +457,35 @@ export default function App() {
               <div className={cn("p-1 border-r border-black flex items-center gap-2", isPdfMode && "p-0.5")}>
                 <span className={cn("font-bold text-[11px] uppercase whitespace-nowrap", isPdfMode && "text-[10px]")}>MOTORISTA:</span>
                 {isPdfMode ? (
-                  <span className="text-[12px] font-bold">{form.motorista}</span>
+                  <span className="text-[12px] font-bold text-black">{form.motorista}</span>
                 ) : (
-                  <input 
-                    type="text" 
-                    id="motorista" 
-                    value={form.motorista} 
-                    onChange={handleInputChange} 
-                    className="w-full outline-none bg-transparent text-[12px] font-bold border-b border-transparent focus:border-gray-300" 
-                  />
+                  <div className="relative w-full flex items-center">
+                    <span className="hidden print:inline text-[12px] font-bold text-black">{form.motorista}</span>
+                    <input 
+                      type="text" 
+                      id="motorista" 
+                      value={form.motorista} 
+                      onChange={handleInputChange} 
+                      className="w-full outline-none bg-transparent text-[12px] font-bold border-b border-transparent focus:border-gray-300 print:hidden text-black" 
+                    />
+                  </div>
                 )}
               </div>
               <div className={cn("p-1 flex items-center gap-2", isPdfMode && "p-0.5")}>
                 <span className={cn("font-bold text-[11px] uppercase whitespace-nowrap", isPdfMode && "text-[10px]")}>DATA:</span>
                 {isPdfMode ? (
-                  <span className="text-[12px] font-bold">{form.data ? new Date(form.data).toLocaleDateString('pt-BR') : ''}</span>
+                  <span className="text-[12px] font-bold text-black">{form.data ? new Date(form.data + 'T00:00:00').toLocaleDateString('pt-BR') : ''}</span>
                 ) : (
-                  <input 
-                    type="date" 
-                    id="data" 
-                    value={form.data} 
-                    onChange={handleInputChange} 
-                    className="w-full outline-none bg-transparent text-[12px] font-bold" 
-                  />
+                  <div className="relative w-full flex items-center">
+                    <span className="hidden print:inline text-[12px] font-bold text-black">{form.data ? new Date(form.data + 'T00:00:00').toLocaleDateString('pt-BR') : ''}</span>
+                    <input 
+                      type="date" 
+                      id="data" 
+                      value={form.data} 
+                      onChange={handleInputChange} 
+                      className="w-full outline-none bg-transparent text-[12px] font-bold print:hidden text-black" 
+                    />
+                  </div>
                 )}
               </div>
 
@@ -469,31 +496,37 @@ export default function App() {
               <div className={cn("p-1 border-r border-black flex items-center gap-2", isPdfMode && "p-0.5")}>
                 <span className={cn("font-bold text-[11px] uppercase whitespace-nowrap", isPdfMode && "text-[10px]")}>KM:</span>
                 {isPdfMode ? (
-                  <span className="text-[12px] font-bold">{form.km}</span>
+                  <span className="text-[12px] font-bold text-black">{form.km}</span>
                 ) : (
-                  <input 
-                    type="number" 
-                    id="km" 
-                    value={form.km} 
-                    onChange={handleInputChange} 
-                    className="w-full outline-none bg-transparent text-[12px] font-bold" 
-                  />
+                  <div className="relative w-full flex items-center">
+                    <span className="hidden print:inline text-[12px] font-bold text-black">{form.km}</span>
+                    <input 
+                      type="number" 
+                      id="km" 
+                      value={form.km} 
+                      onChange={handleInputChange} 
+                      className="w-full outline-none bg-transparent text-[12px] font-bold print:hidden text-black" 
+                    />
+                  </div>
                 )}
               </div>
-              <div className={cn("p-1 border-r border-black flex items-center gap-2", isPdfMode && "p-0.5")}>
+              <div className={cn("p-1 border-r border-[#000000] flex items-center gap-2", isPdfMode && "p-0.5")}>
                 <span className={cn("font-bold text-[11px] uppercase whitespace-nowrap", isPdfMode && "text-[10px]")}>PLACA:</span>
                 {isPdfMode ? (
-                  <span className="text-[12px] font-bold">{form.placa}</span>
+                  <span className="text-[12px] font-bold text-black">{form.placa}</span>
                 ) : (
-                  <select 
-                    id="placa" 
-                    value={form.placa} 
-                    onChange={handleInputChange} 
-                    className="w-full outline-none bg-transparent text-[12px] appearance-none cursor-pointer font-bold"
-                  >
-                    <option value="">Selecione...</option>
-                    {PLACAS.map(p => <option key={p} value={p}>{p}</option>)}
-                  </select>
+                  <div className="relative w-full flex items-center">
+                    <span className="hidden print:inline text-[12px] font-bold text-black">{form.placa}</span>
+                    <select 
+                      id="placa" 
+                      value={form.placa} 
+                      onChange={handleInputChange} 
+                      className="w-full outline-none bg-transparent text-[12px] appearance-none cursor-pointer font-bold print:hidden text-black"
+                    >
+                      <option value="">Selecione...</option>
+                      {PLACAS.map(p => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  </div>
                 )}
               </div>
 
@@ -519,52 +552,64 @@ export default function App() {
 
           {/* Checklist */}
           <div className={cn("border-2 border-black border-t-0 mb-1", isPdfMode && "mb-0.5")}>
-            <div className={cn("bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase", isPdfMode && "p-0.5 text-[12px]")}>Itens de Verificação</div>
-            <table className="w-full border-collapse text-[12px]">
+            <table className="w-full border-collapse text-[12px] table-fixed">
               <thead>
                 <tr className={cn("bg-gray-100", isPdfMode && "bg-gray-50")}>
                   <th className={cn("border border-black p-1 text-left pl-1 w-[35%] uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>ITEM</th>
-                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px] w-[8%]", isPdfMode && "p-0.5")}>C</th>
+                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px] w-[8%]", isPdfMode && "p-0.5")}>OK</th>
                   <th className={cn("border border-black p-1 uppercase font-bold text-[10px] w-[8%]", isPdfMode && "p-0.5")}>N.C.</th>
                   <th className={cn("border border-black p-1 uppercase font-bold text-[10px] w-[49%]", isPdfMode && "p-0.5")}>OBS</th>
                 </tr>
               </thead>
               <tbody>
                 {CHECKLIST_ITEMS.map((item, idx) => (
-                  <tr key={item} className={cn("min-h-[24px]", idx % 2 === 1 ? "bg-[#fafafa]" : "bg-white", form.checklist[item] === 'nc' && "bg-[#fff3cd]")}>
-                    <td className="border border-black p-1 pl-1 font-bold">{item}</td>
-                    <td className="border border-black p-1 text-center">
+                  <tr key={item} className={cn("min-h-[20px]", idx % 2 === 1 ? "bg-[#fafafa]" : "bg-white", form.checklist[item] === 'nc' && "bg-[#fff3cd]")}>
+                    <td className={cn("border border-black p-1 pl-1 font-bold text-[11px] w-[35%] overflow-hidden break-words", isPdfMode && "p-[3px] pl-1 text-[9.5px]")}>{item}</td>
+                    <td className={cn("border border-black p-1 text-center w-[8%]", isPdfMode ? "p-[1px]" : "p-0.5")}>
                       <div className="flex justify-center">
                         <div
                           onClick={() => handleCheck(item, 'ok')}
                           className={cn(
-                            "w-4 h-4 border border-black rounded-full cursor-pointer",
-                            form.checklist[item] === 'ok' && "bg-[#2e7d32] border-[#2e7d32]"
+                            "border border-black rounded-full cursor-pointer transition-all flex items-center justify-center bg-white",
+                            isPdfMode ? "w-3 h-3" : "w-5 h-5",
+                            form.checklist[item] === 'ok' && "bg-[#e8f5e9] border-[#2e7d32]"
                           )}
-                        />
+                        >
+                          {form.checklist[item] === 'ok' && (
+                            <div className={cn("bg-[#2e7d32] rounded-full border border-[#2e7d32]", isPdfMode ? "w-1.5 h-1.5" : "w-2.5 h-2.5")} />
+                          )}
+                        </div>
                       </div>
                     </td>
-                    <td className="border border-black p-1 text-center">
+                    <td className={cn("border border-black p-1 text-center w-[8%]", isPdfMode ? "p-[1px]" : "p-0.5")}>
                       <div className="flex justify-center">
                         <div
                           onClick={() => handleCheck(item, 'nc')}
                           className={cn(
-                            "w-4 h-4 border border-black rounded-full cursor-pointer",
-                            form.checklist[item] === 'nc' && "bg-[#c62828] border-[#c62828]"
+                            "border border-black rounded-full cursor-pointer transition-all flex items-center justify-center bg-white",
+                            isPdfMode ? "w-3 h-3" : "w-5 h-5",
+                            form.checklist[item] === 'nc' && "bg-[#ffebee] border-[#c62828]"
                           )}
-                        />
+                        >
+                          {form.checklist[item] === 'nc' && (
+                            <div className={cn("bg-[#c62828] rounded-full border border-[#c62828]", isPdfMode ? "w-1.5 h-1.5" : "w-2.5 h-2.5")} />
+                          )}
+                        </div>
                       </div>
                     </td>
-                    <td className="border border-black p-1">
+                    <td className={cn("border border-black p-1 w-[49%]", isPdfMode && "p-[3px]")}>
                       {isPdfMode ? (
-                        <span className="text-[11px] font-bold">{form.checklistObs[item] || ''}</span>
+                        <span className="text-[9.5px] font-bold leading-normal text-black break-words block">{form.checklistObs[item] || ''}</span>
                       ) : (
-                        <input
-                          type="text"
-                          value={form.checklistObs[item] || ''}
-                          onChange={(e) => handleObsChange(item, e.target.value)}
-                          className="w-full border-none bg-transparent outline-none text-[11px] font-bold"
-                        />
+                        <div className="relative w-full flex items-center">
+                          <span className="hidden print:inline text-[9.5px] font-bold text-black break-words block">{form.checklistObs[item] || ''}</span>
+                          <input
+                            type="text"
+                            value={form.checklistObs[item] || ''}
+                            onChange={(e) => handleObsChange(item, e.target.value)}
+                            className="w-full border-none bg-transparent outline-none text-[11px] font-bold print:hidden text-black"
+                          />
+                        </div>
                       )}
                     </td>
 
@@ -575,53 +620,57 @@ export default function App() {
           </div>
 
           {/* Implemento */}
-          <div className={cn("border-2 border-black border-t-0 mb-1 page-break", isPdfMode && "mb-0.5")}>
-            <div className={cn("bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase", isPdfMode && "p-0.5 text-[12px]")}>Implemento / Carroceria</div>
-            <table className="w-full border-collapse text-[12px]">
-              <thead>
-                <tr className={cn("bg-gray-100", isPdfMode && "bg-gray-50")}>
-                  <th className={cn("border border-black p-1 text-left pl-1 w-[35%] uppercase font-bold text-[10px]", isPdfMode && "p-0.5")}>ITEM</th>
-                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px] w-[8%]", isPdfMode && "p-0.5")}>OK</th>
-                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px] w-[8%]", isPdfMode && "p-0.5")}>N.C.</th>
-                  <th className={cn("border border-black p-1 uppercase font-bold text-[10px] w-[49%]", isPdfMode && "p-0.5")}>OBS</th>
-                </tr>
-              </thead>
+          <div className={cn("border-2 border-black border-t-0 mb-1", isPdfMode && "mb-0.5")}>
+            <table className="w-full border-collapse text-[12px] table-fixed">
               <tbody>
                 {IMPLEMENTO_ITEMS.map((item, idx) => (
-                  <tr key={item} className={cn("min-h-[24px]", idx % 2 === 1 ? "bg-[#fafafa]" : "bg-white", form.implemento[item] === 'nc' && "bg-[#fff3cd]")}>
-                    <td className="border border-black p-1 pl-1 font-bold">{item}</td>
-                    <td className="border border-black p-1 text-center">
+                  <tr key={item} className={cn("min-h-[20px]", idx % 2 === 1 ? "bg-[#fafafa]" : "bg-white", form.implemento[item] === 'nc' && "bg-[#fff3cd]")}>
+                    <td className={cn("border border-black p-1 pl-1 font-bold w-[35%] overflow-hidden break-words text-[11px]", isPdfMode && "p-[3px] pl-1 text-[9.5px]")}>{item}</td>
+                    <td className={cn("border border-black p-1 text-center w-[8%]", isPdfMode ? "p-[1px]" : "p-0.5")}>
                       <div className="flex justify-center">
                         <div
                           onClick={() => handleCheck(item, 'ok', true)}
                           className={cn(
-                            "w-4 h-4 border border-black rounded-full cursor-pointer",
-                            form.implemento[item] === 'ok' && "bg-[#2e7d32] border-[#2e7d32]"
+                            "border border-black rounded-full cursor-pointer transition-all flex items-center justify-center bg-white",
+                            isPdfMode ? "w-3 h-3" : "w-5 h-5",
+                            form.implemento[item] === 'ok' && "bg-[#e8f5e9] border-[#2e7d32]"
                           )}
-                        />
+                        >
+                          {form.implemento[item] === 'ok' && (
+                            <div className={cn("bg-[#2e7d32] rounded-full border border-[#2e7d32]", isPdfMode ? "w-1.5 h-1.5" : "w-2.5 h-2.5")} />
+                          )}
+                        </div>
                       </div>
                     </td>
-                    <td className="border border-black p-1 text-center">
+                    <td className={cn("border border-black p-1 text-center w-[8%]", isPdfMode ? "p-[1px]" : "p-0.5")}>
                       <div className="flex justify-center">
                         <div
                           onClick={() => handleCheck(item, 'nc', true)}
                           className={cn(
-                            "w-4 h-4 border border-black rounded-full cursor-pointer",
-                            form.implemento[item] === 'nc' && "bg-[#c62828] border-[#c62828]"
+                            "border border-black rounded-full cursor-pointer transition-all flex items-center justify-center bg-white",
+                            isPdfMode ? "w-3 h-3" : "w-5 h-5",
+                            form.implemento[item] === 'nc' && "bg-[#ffebee] border-[#c62828]"
                           )}
-                        />
+                        >
+                          {form.implemento[item] === 'nc' && (
+                            <div className={cn("bg-[#c62828] rounded-full border border-[#c62828]", isPdfMode ? "w-1.5 h-1.5" : "w-2.5 h-2.5")} />
+                          )}
+                        </div>
                       </div>
                     </td>
-                    <td className="border border-black p-1">
+                    <td className={cn("border border-black p-1 w-[49%]", isPdfMode && "p-[3px]")}>
                       {isPdfMode ? (
-                        <span className="text-[11px] font-bold">{form.implementoObs[item] || ''}</span>
+                        <span className="text-[9.5px] font-bold leading-normal text-black break-words block">{form.implementoObs[item] || ''}</span>
                       ) : (
-                        <input
-                          type="text"
-                          value={form.implementoObs[item] || ''}
-                          onChange={(e) => handleObsChange(item, e.target.value, true)}
-                          className="w-full border-none bg-transparent outline-none text-[11px] font-bold"
-                        />
+                        <div className="relative w-full flex items-center">
+                          <span className="hidden print:inline text-[9.5px] font-bold text-black break-words block">{form.implementoObs[item] || ''}</span>
+                          <input
+                            type="text"
+                            value={form.implementoObs[item] || ''}
+                            onChange={(e) => handleObsChange(item, e.target.value, true)}
+                            className="w-full border-none bg-transparent outline-none text-[11px] font-bold print:hidden text-black"
+                          />
+                        </div>
                       )}
                     </td>
 
@@ -636,16 +685,21 @@ export default function App() {
             <div className={cn("bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase border-b border-black", isPdfMode && "p-0.5 text-[12px]")}>Observações Gerais</div>
             <div className="p-1">
               {isPdfMode ? (
-                <div className="min-h-[40px] text-[10px] font-bold whitespace-pre-wrap">
+                <div className="min-h-[40px] text-[10px] font-bold whitespace-pre-wrap text-black text-left">
                   {form.observacoes}
                 </div>
               ) : (
-                <textarea
-                  id="observacoes"
-                  value={form.observacoes}
-                  onChange={handleInputChange}
-                  className={cn("w-full min-h-[60px] border border-gray-300 p-1 outline-none text-[12px] resize-none font-bold", isPdfMode && "min-h-[40px] text-[10px]")}
-                />
+                <div className="relative w-full text-left">
+                  <div className="hidden print:block min-h-[40px] text-[10px] font-bold whitespace-pre-wrap text-black text-left">
+                    {form.observacoes}
+                  </div>
+                  <textarea
+                    id="observacoes"
+                    value={form.observacoes}
+                    onChange={handleInputChange}
+                    className="w-full min-h-[60px] border border-gray-300 p-1 outline-none text-[12px] resize-none font-bold print:hidden text-black"
+                  />
+                </div>
               )}
             </div>
           </div>
