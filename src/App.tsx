@@ -8,6 +8,16 @@ import { cn } from './lib/utils';
 import { CHECKLIST_ITEMS, IMPLEMENTO_ITEMS, PLACAS, EMAILJS_CONFIG } from './constants';
 import { SignatureModal } from './components/SignatureModal';
 
+export interface PneuState {
+  nFogo: string;
+  dot: string;
+  libras: string;
+  sulcos: string;
+  marca: string;
+  modelo: string;
+  qtdRec: string;
+}
+
 interface FormState {
   motorista: string;
   data: string;
@@ -22,7 +32,19 @@ interface FormState {
   emailDestino: string;
   assinaturaMotorista: string | null;
   assinaturaResponsavel: string | null;
+  tipoVeiculo: 'mobi' | 'fiorino' | 'munck';
+  pneus: Record<string, PneuState>;
 }
+
+const INITIAL_PNEU: PneuState = {
+  nFogo: '',
+  dot: '',
+  libras: '',
+  sulcos: '',
+  marca: '',
+  modelo: '',
+  qtdRec: ''
+};
 
 const INITIAL_STATE: FormState = {
   motorista: '',
@@ -38,6 +60,16 @@ const INITIAL_STATE: FormState = {
   emailDestino: '',
   assinaturaMotorista: null,
   assinaturaResponsavel: null,
+  tipoVeiculo: 'munck',
+  pneus: {
+    dianteiro_esquerdo: { ...INITIAL_PNEU },
+    dianteiro_direito: { ...INITIAL_PNEU },
+    tras_esquerdo_interno: { ...INITIAL_PNEU },
+    tras_esquerdo_externo: { ...INITIAL_PNEU },
+    tras_direito_interno: { ...INITIAL_PNEU },
+    tras_direito_externo: { ...INITIAL_PNEU },
+    estepe: { ...INITIAL_PNEU }
+  }
 };
 
 export default function App() {
@@ -134,6 +166,19 @@ export default function App() {
     setForm(prev => ({ ...prev, combustivel: level }));
   };
 
+  const handlePneuChange = (pos: string, field: keyof PneuState, value: string) => {
+    setForm(prev => ({
+      ...prev,
+      pneus: {
+        ...prev.pneus,
+        [pos]: {
+          ...prev.pneus[pos],
+          [field]: value
+        }
+      }
+    }));
+  };
+
   const getSummaryMessage = () => {
     const ncs = Object.entries(form.checklist)
       .filter(([_, status]) => status === 'nc')
@@ -143,7 +188,14 @@ export default function App() {
       .filter(([_, status]) => status === 'nc')
       .map(([item]) => `- ${item}${form.implementoObs[item] ? `: ${form.implementoObs[item]}` : ''}`);
 
+    const veiculosLabels = {
+      mobi: 'Fiat Mobi (Leve)',
+      fiorino: 'Fiat Fiorino (Leve)',
+      munck: 'Caminhão Munck (Semi-Pesado)'
+    };
+
     let message = `*Checklist de Veículo - Vertical Locações*\n\n`;
+    message += `*Veículo:* ${veiculosLabels[form.tipoVeiculo]}\n`;
     message += `*Motorista:* ${form.motorista || 'Não informado'}\n`;
     message += `*Data:* ${form.data}\n`;
     message += `*Placa:* ${form.placa || 'Não informada'}\n`;
@@ -302,8 +354,18 @@ export default function App() {
   const carregarDados = () => {
     const saved = localStorage.getItem('checklist_offline');
     if (saved) {
-      setForm(JSON.parse(saved));
-      showToast('Dados carregados!');
+      try {
+        const parsed = JSON.parse(saved);
+        setForm(prev => ({
+          ...prev,
+          ...parsed,
+          pneus: parsed.pneus ? { ...prev.pneus, ...parsed.pneus } : prev.pneus,
+          tipoVeiculo: parsed.tipoVeiculo || prev.tipoVeiculo
+        }));
+        showToast('Dados carregados!');
+      } catch (err) {
+        showToast('Erro ao carregar dados salvos.');
+      }
     } else {
       showToast('Nenhum dado salvo encontrado.');
     }
@@ -359,6 +421,50 @@ export default function App() {
     }
   };
 
+  const renderTireBox = (pos: string, label: string) => {
+    const fields: { key: keyof PneuState; label: string; placeholder?: string }[] = [
+      { key: 'nFogo', label: 'Nº FOGO:' },
+      { key: 'dot', label: 'DOT:' },
+      { key: 'libras', label: 'LIBRAS:' },
+      { key: 'sulcos', label: 'SULCOS:', placeholder: 'I  I' },
+      { key: 'marca', label: 'MARCA:' },
+      { key: 'modelo', label: 'MODELO:' },
+      { key: 'qtdRec', label: 'QTD.REC:' },
+    ];
+
+    return (
+      <div className="border border-black p-1 bg-white text-[10px] rounded shadow-none">
+        <div className="bg-gray-100 border-b border-black text-black font-extrabold text-center uppercase py-0.5 mb-1 text-[9px] print:text-[8px]">
+          {label}
+        </div>
+        <table className="w-full text-left font-bold border-collapse">
+          <tbody>
+            {fields.map((field, fIdx) => (
+              <tr key={field.key} className={cn("border-b border-gray-100", fIdx === fields.length - 1 && "border-b-0")}>
+                <td className="w-[35%] py-0.5 text-gray-500 text-[8px] uppercase whitespace-nowrap">{field.label}</td>
+                <td className="w-[65%] py-0.5 pl-1">
+                  {isPdfMode ? (
+                    <span className="text-[9.5px] font-bold text-black block min-h-[14px]">
+                      {form.pneus[pos]?.[field.key] || ''}
+                    </span>
+                  ) : (
+                    <input
+                      type="text"
+                      value={form.pneus[pos]?.[field.key] || ''}
+                      onChange={(e) => handlePneuChange(pos, field.key, e.target.value)}
+                      placeholder={field.placeholder}
+                      className="w-full bg-transparent border-none outline-none font-bold text-[10px] uppercase text-black p-0 min-h-0 h-4 focus:bg-yellow-50/50"
+                    />
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+
   return (
     <div className="min-h-screen bg-[#2a2a2a] p-4 font-mono text-[11px] leading-relaxed">
       <div className="max-w-[900px] mx-auto">
@@ -403,18 +509,127 @@ export default function App() {
           </button>
         </div>
 
+        {/* Seleção do Veículo */}
+        <div className="bg-[#1e1e1e] text-white p-4 sm:p-5 rounded-lg border border-gray-800 mb-4 print:hidden">
+          <div className="font-sans font-medium text-[14px] uppercase tracking-wider text-yellow-500 pb-2 mb-4 border-b border-gray-800 flex items-center justify-between">
+            <span>Selecione o Veículo para Checklist</span>
+            <span className="bg-yellow-500/10 text-yellow-500 border border-yellow-500/20 px-2 py-0.5 rounded text-[9px] font-extrabold uppercase">Representação em Vídeo</span>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {/* Fiat Mobi */}
+            <button 
+              onClick={() => setForm(prev => ({ ...prev, tipoVeiculo: 'mobi' }))}
+              className={cn(
+                "border rounded-lg p-3 text-left transition-all hover:bg-gray-800/50 relative overflow-hidden flex flex-col justify-between group",
+                form.tipoVeiculo === 'mobi' ? "border-[#d4a017] bg-yellow-500/5 ring-1 ring-[#d4a017]" : "border-gray-800 bg-black/30"
+              )}
+            >
+              <span className="absolute top-2 right-2 z-10 bg-green-600/90 text-white text-[8px] font-extrabold px-1.5 py-0.5 rounded uppercase">LEVE</span>
+              <div className="w-full h-24 bg-gray-900 rounded overflow-hidden mb-2 relative">
+                <video 
+                  src="https://assets.mixkit.co/videos/preview/mixkit-modern-white-car-driving-in-the-city-43283-large.mp4"
+                  className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent" />
+                <span className="absolute bottom-1.5 left-2 text-white font-extrabold text-[12px] uppercase">Fiat Mobi</span>
+              </div>
+              <p className="text-[10px] text-gray-400 font-bold leading-normal mb-2">
+                Veículo de passeio leve. Inclui apenas o checklist padrão.
+              </p>
+              <div className={cn(
+                "w-full text-center py-1 rounded text-[9px] font-bold uppercase transition-colors",
+                form.tipoVeiculo === 'mobi' ? "bg-[#d4a017] text-black" : "bg-gray-800 text-gray-400 group-hover:text-white"
+              )}>
+                {form.tipoVeiculo === 'mobi' ? "✓ Selecionado" : "Selecionar"}
+              </div>
+            </button>
+
+            {/* Fiat Fiorino */}
+            <button 
+              onClick={() => setForm(prev => ({ ...prev, tipoVeiculo: 'fiorino' }))}
+              className={cn(
+                "border rounded-lg p-3 text-left transition-all hover:bg-gray-800/50 relative overflow-hidden flex flex-col justify-between group",
+                form.tipoVeiculo === 'fiorino' ? "border-[#d4a017] bg-yellow-500/5 ring-1 ring-[#d4a017]" : "border-gray-800 bg-black/30"
+              )}
+            >
+              <span className="absolute top-2 right-2 z-10 bg-green-600/90 text-white text-[8px] font-extrabold px-1.5 py-0.5 rounded uppercase">LEVE</span>
+              <div className="w-full h-24 bg-gray-900 rounded overflow-hidden mb-2 relative">
+                <video 
+                  src="https://assets.mixkit.co/videos/preview/mixkit-white-van-driving-on-a-road-41712-large.mp4"
+                  className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent" />
+                <span className="absolute bottom-1.5 left-2 text-white font-extrabold text-[12px] uppercase">Fiat Fiorino</span>
+              </div>
+              <p className="text-[10px] text-gray-400 font-bold leading-normal mb-2">
+                Furgão leve de carga. Inclui apenas o checklist padrão.
+              </p>
+              <div className={cn(
+                "w-full text-center py-1 rounded text-[9px] font-bold uppercase transition-colors",
+                form.tipoVeiculo === 'fiorino' ? "bg-[#d4a017] text-black" : "bg-gray-800 text-gray-400 group-hover:text-white"
+              )}>
+                {form.tipoVeiculo === 'fiorino' ? "✓ Selecionado" : "Selecionar"}
+              </div>
+            </button>
+
+            {/* Caminhão Munck */}
+            <button 
+              onClick={() => setForm(prev => ({ ...prev, tipoVeiculo: 'munck' }))}
+              className={cn(
+                "border rounded-lg p-3 text-left transition-all hover:bg-gray-800/50 relative overflow-hidden flex flex-col justify-between group",
+                form.tipoVeiculo === 'munck' ? "border-[#d4a017] bg-yellow-500/5 ring-1 ring-[#d4a017]" : "border-gray-800 bg-black/30"
+              )}
+            >
+              <span className="absolute top-2 right-2 z-10 bg-red-600/90 text-white text-[8px] font-extrabold px-1.5 py-0.5 rounded uppercase">PESADO</span>
+              <div className="w-full h-24 bg-gray-900 rounded overflow-hidden mb-2 relative">
+                <video 
+                  src="https://assets.mixkit.co/videos/preview/mixkit-heavy-truck-driving-on-the-highway-42263-large.mp4"
+                  className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent" />
+                <span className="absolute bottom-1.5 left-2 text-white font-extrabold text-[12px] uppercase">Caminhão Munck</span>
+              </div>
+              <p className="text-[10px] text-gray-400 font-bold leading-normal mb-2">
+                Veículo pesado de carga. Inclui Implementos e Controle de Pneus.
+              </p>
+              <div className={cn(
+                "w-full text-center py-1 rounded text-[9px] font-bold uppercase transition-colors",
+                form.tipoVeiculo === 'munck' ? "bg-[#d4a017] text-black" : "bg-gray-800 text-gray-400 group-hover:text-white"
+              )}>
+                {form.tipoVeiculo === 'munck' ? "✓ Selecionado" : "Selecionar"}
+              </div>
+            </button>
+          </div>
+        </div>
+
         {/* Ficha A4 */}
         <div 
           ref={fichaRef} 
           className={cn(
-            "bg-white w-full p-3 sm:p-8 shadow-2xl print:shadow-none print:p-0 print:m-0 notranslate font-bold a4-preview",
-            !isPdfMode && "mx-auto",
+            "w-full print:shadow-none print:p-0 print:m-0 notranslate font-bold a4-preview-container flex flex-col gap-6",
+            !isPdfMode && "mx-auto max-w-[210mm]",
             isPdfMode && "pdf-container pdf-compact shadow-none"
           )} 
           translate="no"
         >
           
-          {/* Header */}
+          {/* Page 1 */}
+          <div className="pdf-page bg-white w-full flex flex-col justify-between border border-gray-300 shadow-2xl p-4 sm:p-8 print:border-none print:shadow-none print:p-0">
+            <div>
+              {/* Header */}
           <div className={cn("border-2 border-black mb-1", isPdfMode && "mb-0.5 pdf-header")}>
             <div className="grid grid-cols-[1fr_3fr]">
               {/* Logo Column */}
@@ -431,7 +646,9 @@ export default function App() {
                 {/* Title Row */}
                 <div className={cn("flex flex-col items-center justify-center text-center p-2 border-b border-black bg-[#e8e8e8]", isPdfMode && "p-1")}>
                   <h1 className={cn("font-bold text-[16px] uppercase", isPdfMode && "text-[14px]")}>Check-List de Veículos</h1>
-                  <span className={cn("text-[13px]", isPdfMode && "text-[12px]")}>Veículos Semi-Pesado</span>
+                  <span className={cn("text-[13px]", isPdfMode && "text-[12px]")}>
+                    {form.tipoVeiculo === 'munck' ? 'Veículos Semi-Pesado' : 'Veículos Leves'}
+                  </span>
                 </div>
                 
                 {/* Meta Row */}
@@ -547,6 +764,17 @@ export default function App() {
                 </div>
               </div>
             </div>
+            {/* Row 3: Veículo Selecionado */}
+            <div className="grid grid-cols-1 border-t border-black bg-gray-50 p-1 flex items-center">
+              <div className="flex items-center gap-2 pl-1">
+                <span className={cn("font-bold text-[11px] uppercase whitespace-nowrap", isPdfMode && "text-[10px]")}>VEÍCULO SELECIONADO:</span>
+                <span className="text-[12px] font-extrabold text-black uppercase">
+                  {form.tipoVeiculo === 'mobi' && 'Fiat Mobi (Veículo Leve)'}
+                  {form.tipoVeiculo === 'fiorino' && 'Fiat Fiorino (Veículo Leve)'}
+                  {form.tipoVeiculo === 'munck' && 'Caminhão Munck (Veículo Semi-Pesado)'}
+                </span>
+              </div>
+            </div>
           </div>
 
 
@@ -620,119 +848,299 @@ export default function App() {
           </div>
 
           {/* Implemento */}
-          <div className={cn("border-2 border-black border-t-0 mb-1", isPdfMode && "mb-0.5")}>
-            <table className="w-full border-collapse text-[12px] table-fixed">
-              <tbody>
-                {IMPLEMENTO_ITEMS.map((item, idx) => (
-                  <tr key={item} className={cn("min-h-[20px]", idx % 2 === 1 ? "bg-[#fafafa]" : "bg-white", form.implemento[item] === 'nc' && "bg-[#fff3cd]")}>
-                    <td className={cn("border border-black p-1 pl-1 font-bold w-[35%] overflow-hidden break-words text-[11px]", isPdfMode && "p-[3px] pl-1 text-[9.5px]")}>{item}</td>
-                    <td className={cn("border border-black p-1 text-center w-[8%]", isPdfMode ? "p-[1px]" : "p-0.5")}>
-                      <div className="flex justify-center">
-                        <div
-                          onClick={() => handleCheck(item, 'ok', true)}
-                          className={cn(
-                            "border border-black rounded-full cursor-pointer transition-all flex items-center justify-center bg-white",
-                            isPdfMode ? "w-3 h-3" : "w-5 h-5",
-                            form.implemento[item] === 'ok' && "bg-[#e8f5e9] border-[#2e7d32]"
-                          )}
-                        >
-                          {form.implemento[item] === 'ok' && (
-                            <div className={cn("bg-[#2e7d32] rounded-full border border-[#2e7d32]", isPdfMode ? "w-1.5 h-1.5" : "w-2.5 h-2.5")} />
-                          )}
+          {form.tipoVeiculo === 'munck' && (
+            <div className={cn("border-2 border-black border-t-0 mb-1", isPdfMode && "mb-0.5")}>
+              <table className="w-full border-collapse text-[12px] table-fixed">
+                <tbody>
+                  {IMPLEMENTO_ITEMS.map((item, idx) => (
+                    <tr key={item} className={cn("min-h-[20px]", idx % 2 === 1 ? "bg-[#fafafa]" : "bg-white", form.implemento[item] === 'nc' && "bg-[#fff3cd]")}>
+                      <td className={cn("border border-black p-1 pl-1 font-bold w-[35%] overflow-hidden break-words text-[11px]", isPdfMode && "p-[3px] pl-1 text-[9.5px]")}>{item}</td>
+                      <td className={cn("border border-black p-1 text-center w-[8%]", isPdfMode ? "p-[1px]" : "p-0.5")}>
+                        <div className="flex justify-center">
+                          <div
+                            onClick={() => handleCheck(item, 'ok', true)}
+                            className={cn(
+                              "border border-black rounded-full cursor-pointer transition-all flex items-center justify-center bg-white",
+                              isPdfMode ? "w-3 h-3" : "w-5 h-5",
+                              form.implemento[item] === 'ok' && "bg-[#e8f5e9] border-[#2e7d32]"
+                            )}
+                          >
+                            {form.implemento[item] === 'ok' && (
+                              <div className={cn("bg-[#2e7d32] rounded-full border border-[#2e7d32]", isPdfMode ? "w-1.5 h-1.5" : "w-2.5 h-2.5")} />
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className={cn("border border-black p-1 text-center w-[8%]", isPdfMode ? "p-[1px]" : "p-0.5")}>
-                      <div className="flex justify-center">
-                        <div
-                          onClick={() => handleCheck(item, 'nc', true)}
-                          className={cn(
-                            "border border-black rounded-full cursor-pointer transition-all flex items-center justify-center bg-white",
-                            isPdfMode ? "w-3 h-3" : "w-5 h-5",
-                            form.implemento[item] === 'nc' && "bg-[#ffebee] border-[#c62828]"
-                          )}
-                        >
-                          {form.implemento[item] === 'nc' && (
-                            <div className={cn("bg-[#c62828] rounded-full border border-[#c62828]", isPdfMode ? "w-1.5 h-1.5" : "w-2.5 h-2.5")} />
-                          )}
+                      </td>
+                      <td className={cn("border border-black p-1 text-center w-[8%]", isPdfMode ? "p-[1px]" : "p-0.5")}>
+                        <div className="flex justify-center">
+                          <div
+                            onClick={() => handleCheck(item, 'nc', true)}
+                            className={cn(
+                              "border border-black rounded-full cursor-pointer transition-all flex items-center justify-center bg-white",
+                              isPdfMode ? "w-3 h-3" : "w-5 h-5",
+                              form.implemento[item] === 'nc' && "bg-[#ffebee] border-[#c62828]"
+                            )}
+                          >
+                            {form.implemento[item] === 'nc' && (
+                              <div className={cn("bg-[#c62828] rounded-full border border-[#c62828]", isPdfMode ? "w-1.5 h-1.5" : "w-2.5 h-2.5")} />
+                            )}
+                          </div>
                         </div>
+                      </td>
+                      <td className={cn("border border-black p-1 w-[49%]", isPdfMode && "p-[3px]")}>
+                        {isPdfMode ? (
+                          <span className="text-[9.5px] font-bold leading-normal text-black break-words block">{form.implementoObs[item] || ''}</span>
+                        ) : (
+                          <div className="relative w-full flex items-center">
+                            <span className="hidden print:inline text-[9.5px] font-bold text-black break-words block">{form.implementoObs[item] || ''}</span>
+                            <input
+                              type="text"
+                              value={form.implementoObs[item] || ''}
+                              onChange={(e) => handleObsChange(item, e.target.value, true)}
+                              className="w-full border-none bg-transparent outline-none text-[11px] font-bold print:hidden text-black"
+                            />
+                          </div>
+                        )}
+                      </td>
+
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* If light vehicle, render Observações + Assinaturas directly on Page 1 */}
+          {form.tipoVeiculo !== 'munck' && (
+            <>
+              {/* Observações Gerais */}
+              <div className={cn("border-2 border-black border-t-0 mb-1", isPdfMode && "mb-0.5")}>
+                <div className={cn("bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase border-b border-black", isPdfMode && "p-0.5 text-[12px]")}>Observações Gerais</div>
+                <div className="p-1">
+                  {isPdfMode ? (
+                    <div className="min-h-[40px] text-[10px] font-bold whitespace-pre-wrap text-black text-left">
+                      {form.observacoes}
+                    </div>
+                  ) : (
+                    <div className="relative w-full text-left">
+                      <div className="hidden print:block min-h-[40px] text-[10px] font-bold whitespace-pre-wrap text-black text-left">
+                        {form.observacoes}
                       </div>
-                    </td>
-                    <td className={cn("border border-black p-1 w-[49%]", isPdfMode && "p-[3px]")}>
-                      {isPdfMode ? (
-                        <span className="text-[9.5px] font-bold leading-normal text-black break-words block">{form.implementoObs[item] || ''}</span>
+                      <textarea
+                        id="observacoes"
+                        value={form.observacoes}
+                        onChange={handleInputChange}
+                        className="w-full min-h-[60px] border border-gray-300 p-1 outline-none text-[12px] resize-none font-bold print:hidden text-black"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Assinaturas */}
+              <div className="border-2 border-black border-t-0 grid grid-cols-2 signature-section">
+                <div
+                  onClick={() => setModalType('motorista')}
+                  className={cn("p-3 text-center cursor-pointer relative min-h-[80px] border-r border-black", isPdfMode && "p-1 min-h-[50px]")}
+                >
+                  <div className={cn("text-[12px] uppercase text-black mb-6 font-bold", isPdfMode && "mb-2 text-[10px]")}>MOTORISTA</div>
+                  {!form.assinaturaMotorista && (
+                    <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase font-bold">Toque para assinar</span>
+                  )}
+                  {form.assinaturaMotorista && (
+                    <img src={form.assinaturaMotorista} className={cn("absolute top-8 left-1/2 -translate-x-1/2 max-h-[40px] max-w-[150px]", isPdfMode && "top-4 max-h-[30px]")} alt="Assinatura Motorista" />
+                  )}
+                  <div className={cn("border-t border-black pt-1 text-[12px] uppercase font-bold", isPdfMode && "text-[10px]")}>ASSINATURA</div>
+                </div>
+                <div
+                  onClick={() => setModalType('responsavel')}
+                  className={cn("p-3 text-center cursor-pointer relative min-h-[80px]", isPdfMode && "p-1 min-h-[50px]")}
+                >
+                  <div className={cn("text-[12px] uppercase text-black mb-6 font-bold", isPdfMode && "mb-2 text-[10px]")}>RESPONSÁVEL</div>
+                  {!form.assinaturaResponsavel && (
+                    <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase font-bold">Toque para assinar</span>
+                  )}
+                  {form.assinaturaResponsavel && (
+                    <img src={form.assinaturaResponsavel} className={cn("absolute top-8 left-1/2 -translate-x-1/2 max-h-[40px] max-w-[150px]", isPdfMode && "top-4 max-h-[30px]")} alt="Assinatura Responsável" />
+                  )}
+                  <div className={cn("border-t border-black pt-1 text-[12px] uppercase font-bold", isPdfMode && "text-[10px]")}>ASSINATURA</div>
+                </div>
+              </div>
+            </>
+          )}
+
+            </div>
+          </div>
+
+          {/* Page 2 (Only for Munck) */}
+          {form.tipoVeiculo === 'munck' && (
+            <div className="pdf-page bg-white w-full flex flex-col justify-between border border-gray-300 shadow-2xl p-4 sm:p-8 mt-4 border-t border-dashed border-gray-300 print:mt-0 print:border-none print:pt-0 print:p-0 print:shadow-none">
+              <div>
+                {/* Page break for printing of tires section and signatures */}
+                <div className="page-break" />
+
+                {/* Page 2 Header */}
+                <div className={cn("border-2 border-black mb-1 mt-4 print:mt-0", isPdfMode && "mb-0.5 pdf-header")}>
+                  <div className="grid grid-cols-[1fr_3fr]">
+                    {/* Logo Column */}
+                    <div className={cn("flex items-center justify-center p-2 border-r border-black", isPdfMode && "p-1")}>
+                      {logoBase64 ? (
+                        <img src={logoBase64} alt="Vertical Locações" className={cn("max-h-16 w-auto object-contain", isPdfMode && "max-h-10")} referrerPolicy="no-referrer" />
                       ) : (
-                        <div className="relative w-full flex items-center">
-                          <span className="hidden print:inline text-[9.5px] font-bold text-black break-words block">{form.implementoObs[item] || ''}</span>
-                          <input
-                            type="text"
-                            value={form.implementoObs[item] || ''}
-                            onChange={(e) => handleObsChange(item, e.target.value, true)}
-                            className="w-full border-none bg-transparent outline-none text-[11px] font-bold print:hidden text-black"
-                          />
-                        </div>
+                        <div className="w-24 h-10 bg-gray-100 flex items-center justify-center text-[8px] text-gray-400">Carregando Logo...</div>
                       )}
-                    </td>
+                    </div>
 
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Observações Gerais */}
-          <div className={cn("border-2 border-black border-t-0 mb-1", isPdfMode && "mb-0.5")}>
-            <div className={cn("bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase border-b border-black", isPdfMode && "p-0.5 text-[12px]")}>Observações Gerais</div>
-            <div className="p-1">
-              {isPdfMode ? (
-                <div className="min-h-[40px] text-[10px] font-bold whitespace-pre-wrap text-black text-left">
-                  {form.observacoes}
-                </div>
-              ) : (
-                <div className="relative w-full text-left">
-                  <div className="hidden print:block min-h-[40px] text-[10px] font-bold whitespace-pre-wrap text-black text-left">
-                    {form.observacoes}
+                    {/* Info Column */}
+                    <div className="flex flex-col">
+                      {/* Title Row */}
+                      <div className={cn("flex flex-col items-center justify-center text-center p-1.5 border-b border-black bg-[#e8e8e8]", isPdfMode && "p-0.5")}>
+                        <h1 className={cn("font-bold text-[14px] uppercase", isPdfMode && "text-[12px]")}>Controle de Pneus</h1>
+                        <span className={cn("text-[11px]", isPdfMode && "text-[10px]")}>Veículos Semi-Pesado</span>
+                      </div>
+                      
+                      {/* Meta Row */}
+                      <div className="grid grid-cols-3 h-full">
+                        <div className={cn("p-0.5 border-r border-black flex items-center justify-center text-[10px] font-bold", isPdfMode && "p-0.5 text-[8.5px]")}>
+                          COD: FORM-01
+                        </div>
+                        <div className={cn("p-0.5 border-r border-black flex items-center justify-center text-[10px] font-bold", isPdfMode && "p-0.5 text-[8.5px]")}>
+                          Elaboração: 18/12/24
+                        </div>
+                        <div className={cn("p-0.5 flex items-center justify-center text-[10px] font-bold", isPdfMode && "p-0.5 text-[8.5px]")}>
+                          Revisão: 00
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <textarea
-                    id="observacoes"
-                    value={form.observacoes}
-                    onChange={handleInputChange}
-                    className="w-full min-h-[60px] border border-gray-300 p-1 outline-none text-[12px] resize-none font-bold print:hidden text-black"
-                  />
                 </div>
-              )}
-            </div>
-          </div>
 
-          {/* Assinaturas */}
-          <div className="border-2 border-black border-t-0 grid grid-cols-2 signature-section">
-            <div
-              onClick={() => setModalType('motorista')}
-              className={cn("p-3 text-center cursor-pointer relative min-h-[80px] border-r border-black", isPdfMode && "p-1 min-h-[50px]")}
-            >
-              <div className={cn("text-[12px] uppercase text-black mb-6 font-bold", isPdfMode && "mb-2 text-[10px]")}>MOTORISTA</div>
-              {!form.assinaturaMotorista && (
-                <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase font-bold">Toque para assinar</span>
-              )}
-              {form.assinaturaMotorista && (
-                <img src={form.assinaturaMotorista} className={cn("absolute top-8 left-1/2 -translate-x-1/2 max-h-[40px] max-w-[150px]", isPdfMode && "top-4 max-h-[30px]")} alt="Assinatura Motorista" />
-              )}
-              <div className={cn("border-t border-black pt-1 text-[12px] uppercase font-bold", isPdfMode && "text-[10px]")}>ASSINATURA</div>
+                {/* Checklist de Pneus */}
+                <div className={cn("border-2 border-black mb-1", isPdfMode && "mb-0.5")}>
+                  <div className={cn("bg-[#e8e8e8] p-1 font-bold text-[13px] uppercase border-b border-black text-center", isPdfMode && "p-0.5 text-[11px]")}>
+                    Controle Visual e Técnico de Pneus
+                  </div>
+                  
+                  {/* Visual Axle and Card Layout */}
+                  <div className="p-2 bg-white">
+                    <div className="grid grid-cols-1 md:grid-cols-[1.2fr_1fr_1.2fr] print:grid-cols-[1.2fr_1fr_1.2fr] gap-2 items-center">
+                      
+                      {/* Column 1: Left Tires */}
+                      <div className="flex flex-col gap-2">
+                        {renderTireBox('dianteiro_esquerdo', 'DIANTEIRO ESQUERDO')}
+                        {renderTireBox('tras_esquerdo_interno', 'TRAS. ESQ. INTERNO')}
+                        {renderTireBox('tras_esquerdo_externo', 'TRAS. ESQ. EXTERNO')}
+                      </div>
+
+                      {/* Column 2: Center Axle SVG + Estepe */}
+                      <div className="flex flex-col gap-2 items-center justify-center">
+                        <div className="w-full max-w-[130px] mx-auto opacity-95 print:opacity-100">
+                          <svg viewBox="0 0 160 300" className="w-full h-auto mx-auto text-gray-700">
+                            {/* Cabina Outline */}
+                            <rect x="55" y="10" width="50" height="30" rx="4" fill="#f3f4f6" stroke="black" strokeWidth="1.5" />
+                            <line x1="55" y1="22" x2="105" y2="22" stroke="black" strokeWidth="1" />
+                            
+                            {/* Chassis Frame */}
+                            <line x1="70" y1="40" x2="70" y2="230" stroke="black" strokeWidth="2.5" />
+                            <line x1="90" y1="40" x2="90" y2="230" stroke="black" strokeWidth="2.5" />
+                            
+                            {/* Front Axle */}
+                            <line x1="40" y1="65" x2="120" y2="65" stroke="black" strokeWidth="2" />
+                            <rect x="30" y="52" width="10" height="26" rx="2" fill="#1f2937" stroke="black" strokeWidth="1" />
+                            <rect x="120" y="52" width="10" height="26" rx="2" fill="#1f2937" stroke="black" strokeWidth="1" />
+                            
+                            {/* Rear Axle 1 */}
+                            <line x1="40" y1="140" x2="120" y2="140" stroke="black" strokeWidth="2" />
+                            <circle cx="80" cy="140" r="8" fill="#e5e7eb" stroke="black" strokeWidth="1.5" />
+                            <rect x="23" y="127" width="8" height="26" rx="1.5" fill="#1f2937" stroke="black" strokeWidth="1" />
+                            <rect x="32" y="127" width="8" height="26" rx="1.5" fill="#1f2937" stroke="black" strokeWidth="1" />
+                            <rect x="120" y="127" width="8" height="26" rx="1.5" fill="#1f2937" stroke="black" strokeWidth="1" />
+                            <rect x="129" y="127" width="8" height="26" rx="1.5" fill="#1f2937" stroke="black" strokeWidth="1" />
+                            
+                            {/* Rear Axle 2 */}
+                            <line x1="40" y1="185" x2="120" y2="185" stroke="black" strokeWidth="2" />
+                            <circle cx="80" cy="185" r="7" fill="#e5e7eb" stroke="black" strokeWidth="1.5" />
+                            <rect x="23" y="172" width="8" height="26" rx="1.5" fill="#1f2937" stroke="black" strokeWidth="1" />
+                            <rect x="32" y="172" width="8" height="26" rx="1.5" fill="#1f2937" stroke="black" strokeWidth="1" />
+                            <rect x="120" y="172" width="8" height="26" rx="1.5" fill="#1f2937" stroke="black" strokeWidth="1" />
+                            <rect x="129" y="172" width="8" height="26" rx="1.5" fill="#1f2937" stroke="black" strokeWidth="1" />
+
+                            {/* Pointers */}
+                            <path d="M 35,65 Q 10,75 5,90" stroke="#d4a017" strokeWidth="1" fill="none" strokeDasharray="2,1" />
+                            <path d="M 125,65 Q 150,75 155,90" stroke="#d4a017" strokeWidth="1" fill="none" strokeDasharray="2,1" />
+                          </svg>
+                        </div>
+                        
+                        {renderTireBox('estepe', 'ESTEPE')}
+                      </div>
+
+                      {/* Column 3: Right Tires */}
+                      <div className="flex flex-col gap-2">
+                        {renderTireBox('dianteiro_direito', 'DIANTEIRO DIREITO')}
+                        {renderTireBox('tras_direito_interno', 'TRAS. DIR. INTERNO')}
+                        {renderTireBox('tras_direito_externo', 'TRAS. DIR. EXTERNO')}
+                      </div>
+
+                    </div>
+                  </div>
+                </div>
+
+                {/* Observações Gerais */}
+                <div className={cn("border-2 border-black mb-1", isPdfMode && "mb-0.5")}>
+                  <div className={cn("bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase border-b border-black", isPdfMode && "p-0.5 text-[12px]")}>Observações Gerais</div>
+                  <div className="p-1">
+                    {isPdfMode ? (
+                      <div className="min-h-[50px] text-[10px] font-bold whitespace-pre-wrap text-black text-left">
+                        {form.observacoes}
+                      </div>
+                    ) : (
+                      <div className="relative w-full text-left">
+                        <div className="hidden print:block min-h-[50px] text-[10px] font-bold whitespace-pre-wrap text-black text-left">
+                          {form.observacoes}
+                        </div>
+                        <textarea
+                          id="observacoes"
+                          value={form.observacoes}
+                          onChange={handleInputChange}
+                          className="w-full min-h-[60px] border border-gray-300 p-1 outline-none text-[12px] resize-none font-bold print:hidden text-black"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Assinaturas */}
+                <div className="border-2 border-black grid grid-cols-2 signature-section">
+                  <div
+                    onClick={() => setModalType('motorista')}
+                    className={cn("p-3 text-center cursor-pointer relative min-h-[80px] border-r border-black", isPdfMode && "p-1 min-h-[50px]")}
+                  >
+                    <div className={cn("text-[12px] uppercase text-black mb-6 font-bold", isPdfMode && "mb-2 text-[10px]")}>MOTORISTA</div>
+                    {!form.assinaturaMotorista && (
+                      <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase font-bold">Toque para assinar</span>
+                    )}
+                    {form.assinaturaMotorista && (
+                      <img src={form.assinaturaMotorista} className={cn("absolute top-8 left-1/2 -translate-x-1/2 max-h-[40px] max-w-[150px]", isPdfMode && "top-4 max-h-[30px]")} alt="Assinatura Motorista" />
+                    )}
+                    <div className={cn("border-t border-black pt-1 text-[12px] uppercase font-bold", isPdfMode && "text-[10px]")}>ASSINATURA</div>
+                  </div>
+                  <div
+                    onClick={() => setModalType('responsavel')}
+                    className={cn("p-3 text-center cursor-pointer relative min-h-[80px]", isPdfMode && "p-1 min-h-[50px]")}
+                  >
+                    <div className={cn("text-[12px] uppercase text-black mb-6 font-bold", isPdfMode && "mb-2 text-[10px]")}>RESPONSÁVEL</div>
+                    {!form.assinaturaResponsavel && (
+                      <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase font-bold">Toque para assinar</span>
+                    )}
+                    {form.assinaturaResponsavel && (
+                      <img src={form.assinaturaResponsavel} className={cn("absolute top-8 left-1/2 -translate-x-1/2 max-h-[40px] max-w-[150px]", isPdfMode && "top-4 max-h-[30px]")} alt="Assinatura Responsável" />
+                    )}
+                    <div className={cn("border-t border-black pt-1 text-[12px] uppercase font-bold", isPdfMode && "text-[10px]")}>ASSINATURA</div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div
-              onClick={() => setModalType('responsavel')}
-              className={cn("p-3 text-center cursor-pointer relative min-h-[80px]", isPdfMode && "p-1 min-h-[50px]")}
-            >
-              <div className={cn("text-[12px] uppercase text-black mb-6 font-bold", isPdfMode && "mb-2 text-[10px]")}>RESPONSÁVEL</div>
-              {!form.assinaturaResponsavel && (
-                <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase font-bold">Toque para assinar</span>
-              )}
-              {form.assinaturaResponsavel && (
-                <img src={form.assinaturaResponsavel} className={cn("absolute top-8 left-1/2 -translate-x-1/2 max-h-[40px] max-w-[150px]", isPdfMode && "top-4 max-h-[30px]")} alt="Assinatura Responsável" />
-              )}
-              <div className={cn("border-t border-black pt-1 text-[12px] uppercase font-bold", isPdfMode && "text-[10px]")}>ASSINATURA</div>
-            </div>
-          </div>
+          )}
         </div>
       </div>
 

@@ -1,5 +1,6 @@
 {
   "name": "Checklist Vertical Locações",
   "description": "Sistema de checklist de veículos semi-pesados com assinatura digital e geração de PDF.",
-  "requestFramePermissions": ["web-share"]
+  "requestFramePermissions": ["web-share"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
