@@ -980,39 +980,8 @@ export default function App() {
                 <div className="page-break" />
 
                 {/* Page 2 Header */}
-                <div className={cn("border-2 border-black mb-1 mt-4 print:mt-0", isPdfMode && "mb-0.5 pdf-header")}>
-                  <div className="grid grid-cols-[1fr_3fr]">
-                    {/* Logo Column */}
-                    <div className={cn("flex items-center justify-center p-2 border-r border-black", isPdfMode && "p-1")}>
-                      {logoBase64 ? (
-                        <img src={logoBase64} alt="Vertical Locações" className={cn("max-h-16 w-auto object-contain", isPdfMode && "max-h-10")} referrerPolicy="no-referrer" />
-                      ) : (
-                        <div className="w-24 h-10 bg-gray-100 flex items-center justify-center text-[8px] text-gray-400">Carregando Logo...</div>
-                      )}
-                    </div>
-
-                    {/* Info Column */}
-                    <div className="flex flex-col">
-                      {/* Title Row */}
-                      <div className={cn("flex flex-col items-center justify-center text-center p-1.5 border-b border-black bg-[#e8e8e8]", isPdfMode && "p-0.5")}>
-                        <h1 className={cn("font-bold text-[14px] uppercase", isPdfMode && "text-[12px]")}>Controle de Pneus</h1>
-                        <span className={cn("text-[11px]", isPdfMode && "text-[10px]")}>Veículos Semi-Pesado</span>
-                      </div>
-                      
-                      {/* Meta Row */}
-                      <div className="grid grid-cols-3 h-full">
-                        <div className={cn("p-0.5 border-r border-black flex items-center justify-center text-[10px] font-bold", isPdfMode && "p-0.5 text-[8.5px]")}>
-                          COD: FORM-01
-                        </div>
-                        <div className={cn("p-0.5 border-r border-black flex items-center justify-center text-[10px] font-bold", isPdfMode && "p-0.5 text-[8.5px]")}>
-                          Elaboração: 18/12/24
-                        </div>
-                        <div className={cn("p-0.5 flex items-center justify-center text-[10px] font-bold", isPdfMode && "p-0.5 text-[8.5px]")}>
-                          Revisão: 00
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                <div className={cn("border-2 border-black mb-1 mt-4 print:mt-0 text-center bg-[#e8e8e8] p-2", isPdfMode && "mb-0.5 pdf-header p-1")}>
+                  <h1 className={cn("font-bold text-[14px] uppercase", isPdfMode && "text-[12px]")}>Controle de Pneus</h1>
                 </div>
 
                 {/* Checklist de Pneus */}
