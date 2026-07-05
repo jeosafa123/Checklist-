@@ -528,7 +528,7 @@ export default function App() {
               <span className="absolute top-2 right-2 z-10 bg-green-600/90 text-white text-[8px] font-extrabold px-1.5 py-0.5 rounded uppercase">LEVE</span>
               <div className="w-full h-24 bg-gray-900 rounded overflow-hidden mb-2 relative">
                 <video 
-                  src="https://assets.mixkit.co/videos/preview/mixkit-modern-white-car-driving-in-the-city-43283-large.mp4"
+                  src="/mobi.mp4"
                   className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
                   autoPlay
                   loop
@@ -560,7 +560,7 @@ export default function App() {
               <span className="absolute top-2 right-2 z-10 bg-green-600/90 text-white text-[8px] font-extrabold px-1.5 py-0.5 rounded uppercase">LEVE</span>
               <div className="w-full h-24 bg-gray-900 rounded overflow-hidden mb-2 relative">
                 <video 
-                  src="https://assets.mixkit.co/videos/preview/mixkit-white-van-driving-on-a-road-41712-large.mp4"
+                  src="/fiorino.mp4"
                   className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
                   autoPlay
                   loop
@@ -592,7 +592,7 @@ export default function App() {
               <span className="absolute top-2 right-2 z-10 bg-red-600/90 text-white text-[8px] font-extrabold px-1.5 py-0.5 rounded uppercase">PESADO</span>
               <div className="w-full h-24 bg-gray-900 rounded overflow-hidden mb-2 relative">
                 <video 
-                  src="https://assets.mixkit.co/videos/preview/mixkit-heavy-truck-driving-on-the-highway-42263-large.mp4"
+                  src="/munck.mp4"
                   className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
                   autoPlay
                   loop
