@@ -46,9 +46,15 @@ const INITIAL_PNEU: PneuState = {
   qtdRec: ''
 };
 
+// Data de hoje no fuso do aparelho (toISOString usaria UTC)
+const hoje = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 const INITIAL_STATE: FormState = {
   motorista: '',
-  data: new Date().toISOString().split('T')[0],
+  data: hoje(),
   km: '',
   placa: '',
   combustivel: 0,
@@ -94,7 +100,7 @@ export default function App() {
     // Pre-load logo as Base64 to avoid html2canvas CORS/loading issues
     const loadLogo = async () => {
       try {
-        const response = await fetch('/logo.png');
+        const response = await fetch('/logo.jpg');
         const blob = await response.blob();
         const reader = new FileReader();
         reader.onloadend = () => {
@@ -234,43 +240,40 @@ export default function App() {
     try {
       const element = fichaRef.current;
       
-      // Captura o elemento como uma imagem (screenshot)
-      const canvas = await html2canvas(element, {
-        scale: 2, // Boa qualidade sem ser pesado demais
-        useCORS: true,
-        logging: false,
-        backgroundColor: '#ffffff',
-        windowWidth: 790 // Match the width in index.css (790px)
-      });
+      // Sem isto o html2canvas desenha o texto deslocado para baixo,
+      // porque o Tailwind deixa <img> como display:block
+      const ajuste = document.createElement('style');
+      ajuste.textContent = 'body > div:last-child img { display: inline-block; }';
+      document.head.appendChild(ajuste);
 
-      const imgData = canvas.toDataURL('image/jpeg', 0.95);
-      
-      // Cria o PDF no formato A4
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4'
-      });
+      // Uma captura por página do formulário, centralizada em uma folha A4
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const largura = pdf.internal.pageSize.getWidth();
+      const altura = pdf.internal.pageSize.getHeight();
+      const margem = 6;
+      const paginas = element.querySelectorAll<HTMLElement>('.pdf-page');
 
-      const imgProps = pdf.getImageProperties(imgData);
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-      
-      // Se a imagem for maior que uma página A4, vamos dividir em duas
-      const pageHeight = pdf.internal.pageSize.getHeight();
-      let heightLeft = pdfHeight;
-      let position = 0;
-
-      // Adiciona a primeira página
-      pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfHeight);
-      heightLeft -= pageHeight;
-
-      // Se sobrar conteúdo, adiciona uma segunda página
-      while (heightLeft > 0) {
-        position = heightLeft - pdfHeight;
-        pdf.addPage();
-        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfHeight);
-        heightLeft -= pageHeight;
+      try {
+        for (let indice = 0; indice < paginas.length; indice++) {
+          const pagina = paginas[indice];
+          const canvas = await html2canvas(pagina, {
+            scale: 2,
+            useCORS: true,
+            logging: false,
+            backgroundColor: '#ffffff',
+            windowWidth: 790
+          });
+          const escala = Math.min(
+            (largura - 2 * margem) / canvas.width,
+            (altura - 2 * margem) / canvas.height
+          );
+          const w = canvas.width * escala;
+          const h = canvas.height * escala;
+          if (indice > 0) pdf.addPage();
+          pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', (largura - w) / 2, margem, w, h);
+        }
+      } finally {
+        ajuste.remove();
       }
 
       return pdf;
@@ -444,7 +447,7 @@ export default function App() {
                 <td className="w-[35%] py-0.5 text-gray-500 text-[8px] uppercase whitespace-nowrap">{field.label}</td>
                 <td className="w-[65%] py-0.5 pl-1">
                   {isPdfMode ? (
-                    <span className="text-[9.5px] font-bold text-black block min-h-[14px]">
+                    <span className="pdf-valor block min-h-[16px]">
                       {form.pneus[pos]?.[field.key] || ''}
                     </span>
                   ) : (
@@ -466,7 +469,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#2a2a2a] p-4 font-mono text-[11px] leading-relaxed">
+    <div className="min-h-screen bg-[#2a2a2a] p-4 print:bg-white print:p-0 print:min-h-0 font-mono text-[11px] leading-relaxed">
       <div className="max-w-[900px] mx-auto">
         
         {/* Connection Status */}
@@ -671,10 +674,10 @@ export default function App() {
           <div className={cn("border-2 border-black border-t-0 mb-1", isPdfMode && "mb-0.5")}>
             {/* Row 1: Motorista and Data */}
             <div className="grid grid-cols-[2fr_1fr] border-b border-black">
-              <div className={cn("p-1 border-r border-black flex items-center gap-2", isPdfMode && "p-0.5")}>
+              <div className={cn("pdf-campo p-1 border-r border-black flex items-center gap-2", isPdfMode && "p-0.5")}>
                 <span className={cn("font-bold text-[11px] uppercase whitespace-nowrap", isPdfMode && "text-[10px]")}>MOTORISTA:</span>
                 {isPdfMode ? (
-                  <span className="text-[12px] font-bold text-black">{form.motorista}</span>
+                  <span className="pdf-valor">{form.motorista}</span>
                 ) : (
                   <div className="relative w-full flex items-center">
                     <span className="hidden print:inline text-[12px] font-bold text-black">{form.motorista}</span>
@@ -688,10 +691,10 @@ export default function App() {
                   </div>
                 )}
               </div>
-              <div className={cn("p-1 flex items-center gap-2", isPdfMode && "p-0.5")}>
+              <div className={cn("pdf-campo p-1 flex items-center gap-2", isPdfMode && "p-0.5")}>
                 <span className={cn("font-bold text-[11px] uppercase whitespace-nowrap", isPdfMode && "text-[10px]")}>DATA:</span>
                 {isPdfMode ? (
-                  <span className="text-[12px] font-bold text-black">{form.data ? new Date(form.data + 'T00:00:00').toLocaleDateString('pt-BR') : ''}</span>
+                  <span className="pdf-valor">{form.data ? new Date(form.data + 'T00:00:00').toLocaleDateString('pt-BR') : ''}</span>
                 ) : (
                   <div className="relative w-full flex items-center">
                     <span className="hidden print:inline text-[12px] font-bold text-black">{form.data ? new Date(form.data + 'T00:00:00').toLocaleDateString('pt-BR') : ''}</span>
@@ -710,10 +713,10 @@ export default function App() {
 
             {/* Row 2: KM, Placa, Combustível */}
             <div className="grid grid-cols-[1fr_1fr_1fr]">
-              <div className={cn("p-1 border-r border-black flex items-center gap-2", isPdfMode && "p-0.5")}>
+              <div className={cn("pdf-campo p-1 border-r border-black flex items-center gap-2", isPdfMode && "p-0.5")}>
                 <span className={cn("font-bold text-[11px] uppercase whitespace-nowrap", isPdfMode && "text-[10px]")}>KM:</span>
                 {isPdfMode ? (
-                  <span className="text-[12px] font-bold text-black">{form.km}</span>
+                  <span className="pdf-valor">{form.km}</span>
                 ) : (
                   <div className="relative w-full flex items-center">
                     <span className="hidden print:inline text-[12px] font-bold text-black">{form.km}</span>
@@ -727,10 +730,10 @@ export default function App() {
                   </div>
                 )}
               </div>
-              <div className={cn("p-1 border-r border-[#000000] flex items-center gap-2", isPdfMode && "p-0.5")}>
+              <div className={cn("pdf-campo p-1 border-r border-[#000000] flex items-center gap-2", isPdfMode && "p-0.5")}>
                 <span className={cn("font-bold text-[11px] uppercase whitespace-nowrap", isPdfMode && "text-[10px]")}>PLACA:</span>
                 {isPdfMode ? (
-                  <span className="text-[12px] font-bold text-black">{form.placa}</span>
+                  <span className="pdf-valor">{form.placa}</span>
                 ) : (
                   <div className="relative w-full flex items-center">
                     <span className="hidden print:inline text-[12px] font-bold text-black">{form.placa}</span>
@@ -827,7 +830,7 @@ export default function App() {
                     </td>
                     <td className={cn("border border-black p-1 w-[49%]", isPdfMode && "p-[3px]")}>
                       {isPdfMode ? (
-                        <span className="text-[9.5px] font-bold leading-normal text-black break-words block">{form.checklistObs[item] || ''}</span>
+                        <span className="pdf-valor block">{form.checklistObs[item] || ''}</span>
                       ) : (
                         <div className="relative w-full flex items-center">
                           <span className="hidden print:inline text-[9.5px] font-bold text-black break-words block">{form.checklistObs[item] || ''}</span>
@@ -889,7 +892,7 @@ export default function App() {
                       </td>
                       <td className={cn("border border-black p-1 w-[49%]", isPdfMode && "p-[3px]")}>
                         {isPdfMode ? (
-                          <span className="text-[9.5px] font-bold leading-normal text-black break-words block">{form.implementoObs[item] || ''}</span>
+                          <span className="pdf-valor block">{form.implementoObs[item] || ''}</span>
                         ) : (
                           <div className="relative w-full flex items-center">
                             <span className="hidden print:inline text-[9.5px] font-bold text-black break-words block">{form.implementoObs[item] || ''}</span>
@@ -918,7 +921,7 @@ export default function App() {
                 <div className={cn("bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase border-b border-black", isPdfMode && "p-0.5 text-[12px]")}>Observações Gerais</div>
                 <div className="p-1">
                   {isPdfMode ? (
-                    <div className="min-h-[40px] text-[10px] font-bold whitespace-pre-wrap text-black text-left">
+                    <div className="pdf-valor min-h-[40px] whitespace-pre-wrap">
                       {form.observacoes}
                     </div>
                   ) : (
@@ -944,7 +947,7 @@ export default function App() {
                   className={cn("p-3 text-center cursor-pointer relative min-h-[80px] border-r border-black", isPdfMode && "p-1 min-h-[50px]")}
                 >
                   <div className={cn("text-[12px] uppercase text-black mb-6 font-bold", isPdfMode && "mb-2 text-[10px]")}>MOTORISTA</div>
-                  {!form.assinaturaMotorista && (
+                  {!isPdfMode && !form.assinaturaMotorista && (
                     <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase font-bold">Toque para assinar</span>
                   )}
                   {form.assinaturaMotorista && (
@@ -957,7 +960,7 @@ export default function App() {
                   className={cn("p-3 text-center cursor-pointer relative min-h-[80px]", isPdfMode && "p-1 min-h-[50px]")}
                 >
                   <div className={cn("text-[12px] uppercase text-black mb-6 font-bold", isPdfMode && "mb-2 text-[10px]")}>RESPONSÁVEL</div>
-                  {!form.assinaturaResponsavel && (
+                  {!isPdfMode && !form.assinaturaResponsavel && (
                     <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase font-bold">Toque para assinar</span>
                   )}
                   {form.assinaturaResponsavel && (
@@ -1059,7 +1062,7 @@ export default function App() {
                   <div className={cn("bg-[#e8e8e8] p-1 font-bold text-[14px] uppercase border-b border-black", isPdfMode && "p-0.5 text-[12px]")}>Observações Gerais</div>
                   <div className="p-1">
                     {isPdfMode ? (
-                      <div className="min-h-[50px] text-[10px] font-bold whitespace-pre-wrap text-black text-left">
+                      <div className="pdf-valor min-h-[50px] whitespace-pre-wrap">
                         {form.observacoes}
                       </div>
                     ) : (
@@ -1085,7 +1088,7 @@ export default function App() {
                     className={cn("p-3 text-center cursor-pointer relative min-h-[80px] border-r border-black", isPdfMode && "p-1 min-h-[50px]")}
                   >
                     <div className={cn("text-[12px] uppercase text-black mb-6 font-bold", isPdfMode && "mb-2 text-[10px]")}>MOTORISTA</div>
-                    {!form.assinaturaMotorista && (
+                    {!isPdfMode && !form.assinaturaMotorista && (
                       <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase font-bold">Toque para assinar</span>
                     )}
                     {form.assinaturaMotorista && (
@@ -1098,7 +1101,7 @@ export default function App() {
                     className={cn("p-3 text-center cursor-pointer relative min-h-[80px]", isPdfMode && "p-1 min-h-[50px]")}
                   >
                     <div className={cn("text-[12px] uppercase text-black mb-6 font-bold", isPdfMode && "mb-2 text-[10px]")}>RESPONSÁVEL</div>
-                    {!form.assinaturaResponsavel && (
+                    {!isPdfMode && !form.assinaturaResponsavel && (
                       <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] text-gray-400 uppercase font-bold">Toque para assinar</span>
                     )}
                     {form.assinaturaResponsavel && (

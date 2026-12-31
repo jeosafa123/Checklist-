@@ -350,3 +350,29 @@
 .pdf-container .signature-section {
   page-break-inside: avoid !important;
 }
+
+/* PDF e impressão: valores preenchidos legíveis e centralizados */
+.pdf-container .pdf-page {
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.pdf-container .pdf-campo {
+  justify-content: center !important;
+  align-items: center !important;
+  min-height: 28px;
+}
+
+.pdf-container .pdf-valor {
+  font-size: 11.5px !important;
+  line-height: 1.35 !important;
+  color: #000000;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.pdf-container.pdf-compact td {
+  vertical-align: middle !important;
+}
