@@ -32,7 +32,7 @@ interface FormState {
   emailDestino: string;
   assinaturaMotorista: string | null;
   assinaturaResponsavel: string | null;
-  tipoVeiculo: 'mobi' | 'fiorino' | 'munck';
+  tipoVeiculo: 'mobi' | 'fiorino' | 'strada' | 'munck';
   pneus: Record<string, PneuState>;
 }
 
@@ -197,6 +197,7 @@ export default function App() {
     const veiculosLabels = {
       mobi: 'Fiat Mobi (Leve)',
       fiorino: 'Fiat Fiorino (Leve)',
+      strada: 'Fiat Strada (Leve)',
       munck: 'Caminhão Munck (Semi-Pesado)'
     };
 
@@ -584,6 +585,38 @@ export default function App() {
               </div>
             </button>
 
+            {/* Fiat Strada */}
+            <button 
+              onClick={() => setForm(prev => ({ ...prev, tipoVeiculo: 'strada' }))}
+              className={cn(
+                "border rounded-lg p-3 text-left transition-all hover:bg-gray-800/50 relative overflow-hidden flex flex-col justify-between group",
+                form.tipoVeiculo === 'strada' ? "border-[#d4a017] bg-yellow-500/5 ring-1 ring-[#d4a017]" : "border-gray-800 bg-black/30"
+              )}
+            >
+              <span className="absolute top-2 right-2 z-10 bg-green-600/90 text-white text-[8px] font-extrabold px-1.5 py-0.5 rounded uppercase">LEVE</span>
+              <div className="w-full h-24 bg-gray-900 rounded overflow-hidden mb-2 relative">
+                <video 
+                  src="/strada.mp4"
+                  className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent" />
+                <span className="absolute bottom-1.5 left-2 text-white font-extrabold text-[12px] uppercase">Fiat Strada</span>
+              </div>
+              <p className="text-[10px] text-gray-400 font-bold leading-normal mb-2">
+                Picape leve de carga. Inclui apenas o checklist padrão.
+              </p>
+              <div className={cn(
+                "w-full text-center py-1 rounded text-[9px] font-bold uppercase transition-colors",
+                form.tipoVeiculo === 'strada' ? "bg-[#d4a017] text-black" : "bg-gray-800 text-gray-400 group-hover:text-white"
+              )}>
+                {form.tipoVeiculo === 'strada' ? "✓ Selecionado" : "Selecionar"}
+              </div>
+            </button>
+
             {/* Caminhão Munck */}
             <button 
               onClick={() => setForm(prev => ({ ...prev, tipoVeiculo: 'munck' }))}
@@ -774,6 +807,7 @@ export default function App() {
                 <span className="text-[12px] font-extrabold text-black uppercase">
                   {form.tipoVeiculo === 'mobi' && 'Fiat Mobi (Veículo Leve)'}
                   {form.tipoVeiculo === 'fiorino' && 'Fiat Fiorino (Veículo Leve)'}
+                  {form.tipoVeiculo === 'strada' && 'Fiat Strada (Veículo Leve)'}
                   {form.tipoVeiculo === 'munck' && 'Caminhão Munck (Veículo Semi-Pesado)'}
                 </span>
               </div>
